@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="知微 Insight Distiller 封面">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="60%" stop-color="#111C34"/>
+      <stop offset="100%" stop-color="#12324A"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="340" fill="url(#bg)"/>
+  <circle cx="1110" cy="30" r="170" fill="#38BDF8" opacity="0.05"/>
+  <circle cx="980" cy="330" r="130" fill="#818CF8" opacity="0.05"/>
+
+  <text x="72" y="70" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" letter-spacing="4" fill="#7DD3FC">AGENT SKILL · v0.1.0</text>
+  <text x="68" y="168" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="88" font-weight="700" fill="#FFFFFF">知微</text>
+  <text x="294" y="166" font-family="Helvetica, Arial, sans-serif" font-size="28" letter-spacing="2" fill="#94A3B8">Insight Distiller</text>
+  <rect x="72" y="192" width="64" height="4" rx="2" fill="#38BDF8"/>
+  <text x="72" y="244" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#E2E8F0">给它一份材料，还你一份查得到出处的判断。</text>
+  <text x="72" y="290" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" fill="#7E90A8">人物与组织洞察蒸馏 · 证据锚点 · 可复核报告</text>
+
+  <path d="M 838 88 L 1012 170" stroke="url(#line)" stroke-width="2" fill="none"/>
+  <path d="M 838 170 L 1012 170" stroke="url(#line)" stroke-width="2" fill="none"/>
+  <path d="M 838 252 L 1012 170" stroke="url(#line)" stroke-width="2" fill="none"/>
+  <circle cx="838" cy="88" r="6" fill="#38BDF8"/>
+  <circle cx="838" cy="170" r="6" fill="#38BDF8"/>
+  <circle cx="838" cy="252" r="6" fill="#38BDF8"/>
+  <text x="856" y="84" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#7DD3FC">E01</text>
+  <text x="856" y="166" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#7DD3FC">E02</text>
+  <text x="856" y="248" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#7DD3FC">E03</text>
+
+  <rect x="1012" y="116" width="140" height="108" rx="14" fill="#1E293B" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="1034" y="150" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" font-weight="600" fill="#F8FAFC">结论</text>
+  <rect x="1034" y="168" width="96" height="5" rx="2.5" fill="#64748B"/>
+  <rect x="1034" y="184" width="78" height="5" rx="2.5" fill="#64748B"/>
+  <rect x="1034" y="200" width="88" height="5" rx="2.5" fill="#64748B"/>
+</svg>
