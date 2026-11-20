@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Insight Distiller task source scopes",
+  "description": "Task-local, minimal metadata for authorized source boundaries. This schema does not prove consent or access rights.",
+  "type": "object",
+  "required": ["schema_version", "scopes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.1" },
+    "scopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "scope_id", "subject_type", "source_system", "source_alias", "material_types",
+          "time_range", "task_purpose", "authorization", "allowed_operations",
+          "excluded_materials", "bystander_policy", "sensitive_scope",
+          "sensitive_data_authorized", "sensitive_categories", "external_processing", "retention", "continuity", "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "scope_id": { "type": "string", "pattern": "^SCP[0-9]{3,}$" },
+          "subject_type": { "enum": ["self", "third_party", "organization"] },
+          "source_system": { "enum": ["wechat", "wecom", "feishu", "dingtalk", "local_files", "device_activity", "other"] },
+          "source_alias": { "type": "string", "minLength": 1, "description": "Use a task-local alias; do not include login credentials." },
+          "material_types": {
+            "type": "array", "minItems": 1, "items": { "enum": [
+              "chat_messages", "documents", "files", "search_events", "view_events",
+              "watch_events", "follow_events", "like_events", "bookmark_events", "share_events", "other"
+            ] }
+          },
+          "time_range": {
+            "type": "object", "required": ["start", "end"], "additionalProperties": false,
+            "properties": { "start": { "type": "string", "format": "date" }, "end": { "type": "string", "format": "date" } }
+          },
+          "task_purpose": { "type": "string", "minLength": 1 },
+          "authorization": {
+            "type": "object",
+            "required": ["self_confirmed", "subject_consent_confirmed", "organization_approval_confirmed", "identifiable_third_party_subjects", "confirmed_at"],
+            "additionalProperties": false,
+            "properties": {
+              "self_confirmed": { "type": "boolean" },
+              "subject_consent_confirmed": { "type": "boolean" },
+              "organization_approval_confirmed": { "type": "boolean" },
+              "identifiable_third_party_subjects": { "type": "boolean" },
+              "confirmed_at": { "type": "string", "format": "date" }
+            }
+          },
+          "allowed_operations": { "type": "array", "minItems": 1, "items": { "enum": ["read", "summarize", "analyze", "quote_short_excerpt"] } },
+          "excluded_materials": { "type": "array", "items": { "type": "string" } },
+          "bystander_policy": { "enum": ["exclude", "redact", "separate_consent_only"] },
+          "sensitive_scope": { "enum": ["none", "named_categories", "all_within_selected_sources"] },
+          "sensitive_data_authorized": { "type": "boolean", "description": "Must be explicitly true when sensitive_scope is not none; a validator cannot prove this choice was actually made." },
+          "sensitive_categories": { "type": "array", "items": { "type": "string" } },
+          "external_processing": {
+            "type": "object",
+            "required": ["approved", "services", "data_categories", "purpose", "retention_status", "retention_disclosure", "unknown_retention_accepted", "consent_confirmed_at"],
+            "additionalProperties": false,
+            "properties": {
+              "approved": { "type": "boolean" },
+              "services": { "type": "array", "items": { "type": "string" } },
+              "data_categories": { "type": "array", "items": { "type": "string" } },
+              "purpose": { "type": ["string", "null"] },
+              "retention_status": { "enum": ["known", "unknown", null] },
+              "retention_disclosure": { "type": ["string", "null"] },
+              "unknown_retention_accepted": { "type": "boolean" },
+              "consent_confirmed_at": { "type": ["string", "null"], "format": "date" }
+            }
+          },
+          "retention": {
+            "type": "object", "required": ["mode", "expires_on", "keep_derived_summary"], "additionalProperties": false,
+            "properties": {
+              "mode": { "enum": ["task_end", "explicit_expiry", "ongoing_user_requested"] },
+              "expires_on": { "type": ["string", "null"], "format": "date" },
+              "keep_derived_summary": { "type": "boolean" }
+            }
+          },
+          "continuity": {
+            "type": "object", "required": ["mode", "user_requested", "cadence"], "additionalProperties": false,
+            "properties": {
+              "mode": { "enum": ["one_off", "user_requested_periodic"] },
+              "user_requested": { "type": "boolean" },
+              "cadence": { "type": ["string", "null"] }
+            }
+          },
+          "status": { "enum": ["active", "revoked"] }
+        }
+      }
+    }
+  }
+}
