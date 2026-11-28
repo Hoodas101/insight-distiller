@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.1",
+  "scopes": [
+    {
+      "scope_id": "SCP001",
+      "subject_type": "self",
+      "source_system": "local_files",
+      "source_alias": "个人笔记目录",
+      "material_types": ["documents"],
+      "time_range": {"start": "2026-01-01", "end": "2026-01-31"},
+      "task_purpose": "整理本月笔记要点",
+      "authorization": {
+        "self_confirmed": true,
+        "subject_consent_confirmed": false,
+        "organization_approval_confirmed": false,
+        "identifiable_third_party_subjects": false,
+        "confirmed_at": "2026-02-01"
+      },
+      "allowed_operations": ["read", "summarize"],
+      "excluded_materials": [],
+      "bystander_policy": "exclude",
+      "sensitive_scope": "none",
+      "sensitive_data_authorized": false,
+      "sensitive_categories": [],
+      "external_processing": {
+        "approved": false,
+        "services": [],
+        "data_categories": [],
+        "purpose": null,
+        "retention_status": null,
+        "retention_disclosure": null,
+        "unknown_retention_accepted": false,
+        "consent_confirmed_at": null
+      },
+      "retention": {"mode": "task_end", "keep_derived_summary": false, "expires_on": null},
+      "continuity": {"mode": "one_off", "user_requested": false, "cadence": null},
+      "status": "active"
+    }
+  ]
+}

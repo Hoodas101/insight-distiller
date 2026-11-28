@@ -1,0 +1,115 @@
+"""CLI 契约测试：退出码与关键输出是脚本对外承诺的行为。"""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import testutil
+from testutil import FIXTURES, ROOT, run_cli
+
+
+class ReportCheckTest(unittest.TestCase):
+    def test_example_report_passes_strict(self):
+        result = run_cli("check_report.py", ROOT / "examples" / "example-report.md", "--strict")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("纪律全过", result.stdout)
+
+    def test_missing_file_returns_2(self):
+        result = run_cli("check_report.py", ROOT / "examples" / "missing.md")
+        self.assertEqual(result.returncode, 2)
+
+    def test_report_without_evidence_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "bad.md"
+            report.write_text("# 人物\n\n一段没有锚点的结论。\n", encoding="utf-8")
+            result = run_cli("check_report.py", report)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("证据映射", result.stdout)
+
+
+class ScopeContractTest(unittest.TestCase):
+    def test_task_scope_fixture_is_valid(self):
+        result = run_cli("validate_task_input_scope.py", FIXTURES / "task-input-scope.json")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_task_scope_rejects_wrong_schema_version(self):
+        data = json.loads((FIXTURES / "task-input-scope.json").read_text(encoding="utf-8"))
+        data["schema_version"] = "2.0"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scope.json"
+            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            result = run_cli("validate_task_input_scope.py", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("schema_version", result.stdout)
+
+    def test_source_scope_fixture_is_valid(self):
+        result = run_cli("validate_source_scope.py", FIXTURES / "source-scope.json")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_source_scope_rejects_invalid_subject(self):
+        data = json.loads((FIXTURES / "source-scope.json").read_text(encoding="utf-8"))
+        data["scopes"][0]["subject_type"] = "stranger"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "source-scope.json"
+            path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            result = run_cli("validate_source_scope.py", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("subject_type", result.stdout)
+
+
+class ClaimLedgerTest(unittest.TestCase):
+    def test_claim_fixture_is_valid(self):
+        result = run_cli("validate_claim_ledger.py", FIXTURES / "claims.jsonl")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_rejects_bad_confidence(self):
+        row = json.loads((FIXTURES / "claims.jsonl").read_text(encoding="utf-8").strip())
+        row["confidence"] = "E"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "claims.jsonl"
+            path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+            result = run_cli("validate_claim_ledger.py", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("confidence", result.stdout)
+
+    def test_task_scope_requires_source_link(self):
+        result = run_cli(
+            "validate_claim_ledger.py", FIXTURES / "claims.jsonl",
+            "--task-scope", FIXTURES / "task-input-scope.json",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("task_source_id", result.stdout)
+
+
+class ProduceContractTest(unittest.TestCase):
+    def test_promote_creates_draft_without_claiming_verification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "draft"
+            result = run_cli(
+                "promote_report_to_skill.py",
+                ROOT / "examples" / "example-report.md", out,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertTrue((out / "SKILL.md").is_file())
+            fidelity = (out / "FIDELITY.md").read_text(encoding="utf-8")
+            self.assertIn("未验证", fidelity)
+            self.assertTrue((out / "references" / "claims.jsonl").is_file())
+
+    def test_scaffold_then_merge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "skill"
+            scaffold = run_cli("scaffold.py", out, "--person", "测试对象")
+            self.assertEqual(scaffold.returncode, 0, scaffold.stderr)
+            self.assertTrue((out / "SKILL.md").is_file())
+            merged = run_cli("merge_research.py", out)
+            self.assertEqual(merged.returncode, 0, merged.stderr)
+            self.assertIn("研究摘要", merged.stdout)
+
+    def test_quality_check_missing_dir_returns_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_cli("quality_check.py", Path(tmp) / "empty" / "missing")
+        self.assertEqual(result.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
