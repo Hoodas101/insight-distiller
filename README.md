@@ -8,7 +8,7 @@
 
 [看一份报告](examples/example-report.md) · [安装](#安装) · [怎么用](#怎么用) · [它怎么工作](#它怎么工作)
 
-MIT 开源 · Agent Skill · v0.1.0
+MIT 开源 · Agent Skill · v0.1.2 · [English](README.en.md)
 
 </div>
 
@@ -103,6 +103,7 @@ A：一张表，回答"这份报告比你原本知道的多了什么"。
 ```bash
 make verify    # 架构检查 + 测试 + 示例报告机检
 make install   # 安装到 ~/.cc-switch/skills/insight-distiller
+make drift     # 比对仓库与已安装目录，看有没有「改了没装」
 ```
 
 工程约束与模块边界见 [docs/architecture.md](docs/architecture.md)，未完成事项见 [docs/task-pool.md](docs/task-pool.md)。

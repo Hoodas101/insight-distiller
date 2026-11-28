@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.2 — 2026-11-28
+
+维护性与可移植性版本。**交付行为不变**：报告机检与 Skill 机检的判定、输出文案、退出码与 0.1.1 逐字节一致（已用同一夹具比对当前格式与 `--legacy` 两条路径）。
+
+### 架构
+- 拆分 `quality_check.py`：CLI 只解析参数（786 → 33 行），判定进入 `scripts/insight_core/quality/`——`context`（读）、`structure`（必备件与安全底线）、`evidence`（证据在场）、`integrity`（证据自洽）、`method`（方法层）、`discipline`（运行纪律与表达）、`boundary`（边界与申报）、`pipeline`（编排）。
+- `arch_check.py` 支持私有子包：内部模块只能被同包导入、必须有同包调用方；顶层内核模块仍要求 ≥2 个调用方。补齐相对导入解析与内核第三方依赖检查。
+- 控制台 UTF-8 切换收进 `insight_core/checks.py`，`check_report.py` 与 `quality_check.py` 共用一处实现。
+
+### 工具
+- 新增 `check_install_drift.py`：比对仓库与已安装目录，报出未安装 / 多余 / 内容不同；`make drift` 一行调用。安装排除表由该脚本 `--print-excludes` 输出，与 `make install` 共用一份，避免"装了什么"与"查了什么"各写一套。
+- `search_distillation_index.py` 的 `_read_claim_ids` 改用 `read_jsonl`，删除最后一段手写 JSONL 解析。
+
+### 测试
+- 新增 `tests/test_check_report.py`：空报告、英文报告、超长锚点链、锚点后接文字、锚点独占一行、表格行内锚点、`--strict` 语义，共 7 项。
+- 新增索引校验 2 项、安装漂移 6 项、架构子包约束 2 项；测试总数 96 → 113。
+- `tests/testutil.py` 显式以 UTF-8 读子进程输出：在 `LC_ALL=C` 下验证通过，Windows 不再因代码页解不了中文与 ✓/✗。
+
+### 文档
+- `README.en.md`：英文版，与中文版同结构、双向链接。
+- `docs/architecture.md`：子包边界、模块职责、硬约束第 3 条。
+- ADR 0004（quality_check 拆为私有子包）、ADR 0005（references 按读取时机而非主题合并）。
+- `references/research-routing-playbook.md` 并入 `research-playbook.md`（第 1–3 节路线与对象单位，第 4–7 节覆盖、核验、字幕与停止条件）。**本地若有引用需改指向。**
+- `core-extraction.md` 与 `extraction-framework.md` 评估后不合并：读取时机不同，合并会让常态路径多载入只在多源综合时才用的规则。
+
 ## 0.1.1 — 2026-11-28
 
 架构治理版本，对外行为不变：全部脚本的参数、输出契约与退出码保持原样。

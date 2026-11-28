@@ -44,3 +44,16 @@
 ## 五、回滚
 
 分支独立，合并前主干未动。回滚：`git checkout main`（worktree 内）或删除分支；已安装目录用 `make install` 从主干恢复。
+
+## 六、0.1.2 批次（任务池收尾）
+
+| 批次 | 内容 | 验证 |
+| --- | --- | --- |
+| 拆分 `quality_check` | CLI 786 → 33 行；判定进 `insight_core/quality/` 8 个模块；`arch_check.py` 加子包规则 | 同夹具输出与拆分前逐字节一致（当前格式 + `--legacy`），退出码一致 |
+| 报告机检边界 | `tests/test_check_report.py` 7 项 | 空报告/英文报告不抛栈；超长锚点链、表格行内锚点按规则放行；`--strict` 语义正确 |
+| references 合并 | 研究类两件合并为 `research-playbook.md`；提炼类两件按 ADR 0005 不合并 | `arch_check.py` 死实体检查通过；无残留指向已删文件名 |
+| 安装漂移 | `check_install_drift.py` + `make drift`；排除表与 `make install` 共用 | 6 项契约测试；真实安装目录比对 |
+| Windows 可移植 | CI 加 `windows-latest`；`testutil.run_cli` 显式 UTF-8 | `LC_ALL=C` 下 113 项全绿（模拟非 UTF-8 控制台） |
+| 索引解析复用 | `_read_claim_ids` 改用 `read_jsonl` | 新增 2 项索引契约测试 |
+
+验证快照：`make verify` → 架构 0 违规、113 项测试通过、示例报告 strict 10/10。
