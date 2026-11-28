@@ -74,23 +74,9 @@ def _read_claim_ids(root: Path) -> tuple[set[str], list[str]]:
         return set(), []
     if not path.is_file():
         return set(), ["claims.jsonl: must be a regular file, not a link"]
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError) as error:
-        return set(), [f"claims.jsonl: cannot read UTF-8 file ({error})"]
-    ids: set[str] = set()
     errors: list[str] = []
-    for line_no, line in enumerate(lines, 1):
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError as error:
-            errors.append(f"claims.jsonl:{line_no}: invalid JSON ({error.msg})")
-            continue
-        if isinstance(row, dict) and isinstance(row.get("claim_id"), str):
-            ids.add(row["claim_id"])
-    return ids, errors
+    rows = read_jsonl(path, "claims.jsonl", errors) or []
+    return {row["claim_id"] for _, row in rows if isinstance(row.get("claim_id"), str)}, errors
 
 
 def _headings(root: Path, kind: str) -> set[str]:

@@ -111,5 +111,95 @@ class ProduceContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class IndexContractTest(unittest.TestCase):
+    """搜索索引校验：evidence_refs 必须能在 claims.jsonl 里找到。"""
+
+    def _build(self, tmp, evidence_refs):
+        root = Path(tmp) / "skill"
+        (root / "references").mkdir(parents=True)
+        (root / "SKILL.md").write_text("# 测试\n\n## M01 选题\n\n先选题。\n", encoding="utf-8")
+        (root / "references" / "claims.jsonl").write_text(
+            json.dumps({"claim_id": "C1", "text": "选题先于动笔"}, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        (root / "references" / "heuristic-index.jsonl").write_text(
+            json.dumps({"id": "M01", "label": "选题", "search_terms": ["选题"],
+                        "evidence_refs": evidence_refs}, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        return root
+
+    def test_valid_index_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._build(tmp, ["C1"])
+            result = run_cli("search_distillation_index.py", root, "--validate-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('"status": "valid"', result.stdout)
+
+    def test_dangling_evidence_id_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._build(tmp, ["C9"])
+            result = run_cli("search_distillation_index.py", root, "--validate-only")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("dangling evidence id C9", result.stderr)
+
+
+class InstallDriftTest(unittest.TestCase):
+    """安装漂移检查：仓库与已安装目录的差异要能报出来，且排除规则与安装共用一份。"""
+
+    def _pair(self, tmp):
+        repo = Path(tmp) / "repo"
+        target = Path(tmp) / "installed"
+        for root in (repo, target):
+            (root / "scripts").mkdir(parents=True)
+            (root / "SKILL.md").write_text("# 测试\n", encoding="utf-8")
+            (root / "scripts" / "a.py").write_text("print(1)\n", encoding="utf-8")
+            (root / "tests").mkdir()
+            (root / "tests" / "only-in-repo.py").write_text("x = 1\n", encoding="utf-8")
+        return repo, target
+
+    def test_identical_tree_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, target = self._pair(tmp)
+            result = run_cli("check_install_drift.py", "--repo", repo, "--target", target)
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_missing_file_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, target = self._pair(tmp)
+            (repo / "scripts" / "b.py").write_text("print(2)\n", encoding="utf-8")
+            result = run_cli("check_install_drift.py", "--repo", repo, "--target", target)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("未安装：scripts/b.py", result.stdout)
+
+    def test_changed_file_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, target = self._pair(tmp)
+            (target / "scripts" / "a.py").write_text("print(9)\n", encoding="utf-8")
+            result = run_cli("check_install_drift.py", "--repo", repo, "--target", target)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("内容不同：scripts/a.py", result.stdout)
+
+    def test_extra_file_in_target_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, target = self._pair(tmp)
+            (target / "STALE.md").write_text("旧文件\n", encoding="utf-8")
+            result = run_cli("check_install_drift.py", "--repo", repo, "--target", target)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("多余：STALE.md", result.stdout)
+
+    def test_missing_target_returns_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, target = self._pair(tmp)
+            result = run_cli("check_install_drift.py", "--repo", repo, "--target", target / "nope")
+        self.assertEqual(result.returncode, 2)
+
+    def test_print_excludes_lists_install_patterns(self):
+        result = run_cli("check_install_drift.py", "--print-excludes")
+        self.assertEqual(result.returncode, 0)
+        for pattern in ("tests/", "docs/", ".github/"):
+            self.assertIn(pattern, result.stdout.split())
+
+
 if __name__ == "__main__":
     unittest.main()

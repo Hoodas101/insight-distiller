@@ -4,7 +4,7 @@ description: |
   知微（Insight Distiller）从用户获准材料中蒸馏人物或组织的经历、判断、方法、价值取舍与适用边界，并将洞察用于现实问题。触发：人物/组织分析与蒸馏、指定本地资料的模式提炼、"怎么像他一样思考做事"类请求。默认交付独立蒸馏报告；深度研究与运行时 Skill 仅在明确要求时生成。非公众人物须本人同意，组织资料须组织授权；非公开材料/账号活动/外部处理须逐项确认范围。不用于普通摘要、心理诊断、冒充或仿写独特声音。
   Insight Distiller (知微) distills experiences, judgments, methods, value trade-offs, and limits from authorized materials about people or organizations, then applies insights to real-world questions. Triggers: person/org analysis and distillation, pattern extraction from designated local materials, "how to think/act like them" requests. Default: standalone distillation report; deep research and runtime Skills only on request. Non-public people need consent; organizations need approval; non-public materials/account activity/external processing need per-task scope confirmation. Not for ordinary summaries, psychological diagnosis, impersonation, or voice imitation.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
   display_name: "知微 · Insight Distiller"
   subtitle: "人物与组织洞察蒸馏 / Human & organizational insight distillation"
   category: "content-creation"
@@ -120,7 +120,7 @@ metadata:
 
 ### 2. 盘点材料与覆盖
 
-在来源发现、筛选或详细提取前，按问题形态与对象单位选择一个暂定主路线；存在会改变结论的替代解释时才加辅助路线。多阶段、全面模式、需要发现来源或起始判断可能影响搜集时，先读 `references/prior-snapshot-delta-playbook.md` 与 `references/research-routing-playbook.md`，在任务工作目录建立研究起点快照；只写当前问题、白名单和本轮已获准信息，不从记忆或未列入白名单的资料补内容。定向、低风险且用户已给定全部材料的单步任务，可在研究笔记中简记路线和起点，不另造文件。路线为暂定；后续变更保留旧记录与理由。
+在来源发现、筛选或详细提取前，按问题形态与对象单位选择一个暂定主路线；存在会改变结论的替代解释时才加辅助路线。多阶段、全面模式、需要发现来源或起始判断可能影响搜集时，先读 `references/prior-snapshot-delta-playbook.md` 与 `references/research-playbook.md`（第 1–3 节：路线卡、问题入口、对象单位），在任务工作目录建立研究起点快照；只写当前问题、白名单和本轮已获准信息，不从记忆或未列入白名单的资料补内容。定向、低风险且用户已给定全部材料的单步任务，可在研究笔记中简记路线和起点，不另造文件。路线为暂定；后续变更保留旧记录与理由。
 
 **基线勘误闸门（强制最小检查，所有模式都做）**：任务简报/用户指令、**用户随任务提供的旧报告**、调研前快照/先验印象中，任何可即时过时或可被一手修正的事实断言（在任状态、头衔、时间、数字、身份），即使定向、单步、用户已给定全部材料，也要逐项与一手材料核对一次，并在报告"基线与增量账本"节写入"基线说 X → 一手材料显示 Y → 据 Y 修正"及判定列。无冲突也要逐项列出核对过的基线条目与结论，**禁止只写"勘误：无"**。此检查不要求读取 `prior-snapshot-delta-playbook.md` 全文，**但必须执行其差分表的判定列并外化到报告**。它同时是"推翻"类增量的第一来源——错误前提被显式纠正，读者才能区分"基线有误"与"对象变化"。
 
@@ -204,6 +204,7 @@ metadata:
 - `validate_quote_evidence.py <answer.txt> <source-check.json> [--output <new-report.json>]`：按 Unicode 码点核对答卷精确引句，并阻止不合格事实主张进入来源状态汇总；输出路径须为新路径，拒绝覆盖和符号链接。
 - `search_distillation_index.py <distilled-skill-dir> <query> [--kind all|heuristic|case]`：校验并字面搜索启发式/案例索引；匹配仅供回查，不作语义推荐。
 - `arch_check.py`：维护本 skill 自身时运行，检查脚本导入边界、内核复用、CLI 契约与文档引用；不参与报告交付判定。
+- `check_install_drift.py [--target <安装目录>]`：维护本 skill 自身时运行，比对仓库与已安装目录，报出「改了没装」的差异；不参与报告交付判定。
 - 仅经授权且确有必要时使用 `download_subtitles.py` / `srt_to_transcript.py`；不绕过访问控制、不自动安装依赖、不覆盖既有文件。
 
 ## 不可逾越的底线
