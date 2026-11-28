@@ -7,7 +7,7 @@ import collections
 import json
 import sys
 from pathlib import Path
-from path_safety import write_text_new
+from insight_core.paths import write_text_new
 
 CATEGORIES = ("factual_claims", "scope_statements", "process_statements", "non_claims")
 FACT_STATUSES = {"supported", "partially_supported", "unverified", "contradicted"}

@@ -6,7 +6,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from path_safety import symlink_component
+from insight_core.paths import find_symlink_component
 
 def clean_srt(content: str) -> str:
     lines = content.replace('\r\n', '\n').replace('\r', '\n').split('\n')
@@ -38,14 +38,14 @@ def convert(input_path, output_path=None, force=False):
     if not inp.is_file(): raise FileNotFoundError(f'输入文件不存在: {inp}')
     out = Path(output_path) if output_path else inp.with_name(inp.stem + '_transcript.txt')
     if inp.resolve() == out.resolve(): raise ValueError('输入与输出路径相同，拒绝覆盖字幕原件')
-    linked = symlink_component(out)
+    linked = find_symlink_component(out)
     if linked: raise ValueError(f'输出路径包含符号链接组件，拒绝写入: {linked}')
     if out.exists() and not force: raise FileExistsError(f'输出已存在，未覆盖: {out}（如确需覆盖，显式使用 --force）')
     text = inp.read_text(encoding='utf-8-sig')
     result = clean_vtt(text) if inp.suffix.lower() == '.vtt' or text.startswith('WEBVTT') else clean_srt(text)
     if not result.strip(): raise ValueError('未提取到字幕文本；未创建输出文件')
     out.parent.mkdir(parents=True, exist_ok=True)
-    linked = symlink_component(out)
+    linked = find_symlink_component(out)
     if linked: raise ValueError(f'输出路径包含符号链接组件，拒绝写入: {linked}')
     tmp = None
     try:

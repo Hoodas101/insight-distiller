@@ -1,4 +1,9 @@
-"""Shared, conservative checks for source locators. No network requests are made."""
+"""公开 http(s) 地址的形状校验；不发请求、不解析 DNS。
+
+只回答「像不像一个可公开访问的地址」，不代表来源存在或支持任何主张。
+"""
+from __future__ import annotations
+
 import ipaddress
 import re
 from urllib.parse import urlsplit
@@ -10,12 +15,8 @@ _RESERVED_SUFFIXES = (
 )
 
 
-def is_public_http_url(value):
-    """Return whether value has a plausible public HTTP(S) locator shape.
-
-    This is only a format/safety check: it does not resolve DNS, fetch the page,
-    or establish that the source exists or supports a claim.
-    """
+def is_public_http_url(value: object) -> bool:
+    """Return whether value has a plausible public HTTP(S) locator shape."""
     if not isinstance(value, str) or not value or any(ch.isspace() or ord(ch) < 32 for ch in value):
         return False
     try:

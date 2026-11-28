@@ -17,13 +17,16 @@ import re
 import sys
 from pathlib import Path
 
+from insight_core.checks import BAD, OK, WARN, CheckReport
+from insight_core.markdown import (has_numbered_section, numbered_section,
+                                   split_appendix, table_rows)
+
 for _s in (sys.stdout, sys.stderr):
     try:
         _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
 
-OK, WARN, BAD = "✓", "!", "✗"
 E_MARK = re.compile(r"E\d+")
 E_TAG = re.compile(r"\[E\d+(?:/E\d+)*\]")
 META = re.compile(r"写法约束|遵循\s*v[0-9X]|清晰性检查已过|字数说明|结构：知微|符合\s*≥\s*4500")
@@ -32,37 +35,6 @@ CIRCLED = re.compile(r"[①②③④⑤⑥]")
 TPL_HEAD = re.compile(r"^#{1,4}\s+.*[（(](?:遇到|\d+\s*[–-]\s*\d+\s*张|≥\s*\d+|有则写).*[）)]", re.M)
 LIT_HEAD = re.compile(r"^#{1,4}\s+.*(?:先看错的几处|惯用的几手|随身的几条规矩|几个关键节点|日子怎么过|他怎么想问题).*$", re.M)
 CN_NUM_HEAD = re.compile(r"^##\s+[一二三四五六七八九十]+、", re.M)
-
-
-class Report:
-    def __init__(self):
-        self.rows = []
-
-    def add(self, mark, name, msg, fix=""):
-        self.rows.append((mark, name, msg, fix))
-
-    def dump(self, strict=False):
-        for mark, name, msg, fix in self.rows:
-            print(f"  {mark} {name}：{msg}")
-            if fix and mark != OK:
-                print(f"      → {fix}")
-        bad = sum(1 for r in self.rows if r[0] == BAD)
-        warn = sum(1 for r in self.rows if r[0] == WARN)
-        print("-" * 56)
-        if bad:
-            print(f"{bad} 项必须修（✗），{warn} 项提醒（!）。纪律未过；修完再跑。")
-        elif warn:
-            print(f"纪律通过，{warn} 项提醒。静态检查不证明事实真实或洞见有效。")
-        else:
-            print("纪律全过。静态检查不证明事实真实、洞见有效或真人质量，需另行验证。")
-        return 1 if bad or (strict and warn) else 0
-
-
-def split_appendix(text, title=r"^##\s*附录\s*A"):
-    m = re.search(title, text, re.M)
-    if not m:
-        return text, ""
-    return text[:m.start()], text[m.start():]
 
 
 def check_xref(rep, body, appendix):
@@ -151,24 +123,13 @@ def check_headings(rep, text):
         rep.add(WARN, "分节编号", "未发现中文数字主节", "报告模板要求主节中文数字连续编号")
 
 
-def _table_rows(section):
-    rows = []
-    for line in section.split("\n"):
-        st = line.strip()
-        if st.startswith("|") and not re.match(r"^\|[\s\-:|]+\|$", st):
-            rows.append([c.strip() for c in st.strip("|").split("|")])
-    return rows
-
-
 def check_delta_ledger(rep, text):
     """⑤ 基线—增量账本必写：表存在、基线逐项列全、判定列、推翻≥1"""
-    m = re.search(r"^##\s*[一二三四五六七八九十]+、\s*基线与增量账本", text, re.M)
-    if not m:
+    if not has_numbered_section(text, r"基线与增量账本"):
         rep.add(BAD, "增量账本", "缺少「基线与增量账本」必写节（旧「简报勘误（有则写）」不合格）", "按 P0-1 补三列表：基线说法｜一手材料显示｜判定与证据")
         return
-    nxt = re.search(r"^##\s+", text[m.end():], re.M)
-    sec = text[m.start(): m.end() + (nxt.start() if nxt else len(text))]
-    rows = [r for r in _table_rows(sec) if r and r[0] not in ("基线说法（逐项点名）", "基线说法（简报/旧报告/调研前印象，逐项点名）", "基线说法（逐项点名）")]
+    sec = numbered_section(text, r"基线与增量账本")
+    rows = [r for r in table_rows(sec) if r and r[0] != "基线说法（逐项点名）"]
     data = [r for r in rows if any(k in r[0] for k in ("简报", "旧报告", "调研前", "先验"))]
     if len(data) < 3:
         rep.add(WARN, "增量账本", f"账本仅 {len(data)} 条基线行（须逐项列全可过时断言；基线少时写明基线项总数上限，不凑数）", "补齐逐项核对的基线条目")
@@ -199,7 +160,7 @@ def check_delta_ledger(rep, text):
 def check_criticism(rep, text):
     """⑥ 有争议材料时「他人的评价与批评」专节存在"""
     has_signal = bool(re.search(r"争议|质疑|批评|负面评价|实测落差|榜单口径|千金买马骨", text))
-    has_sec = bool(re.search(r"^##\s*[一二三四五六七八九十]+、\s*他人的评价与批评", text, re.M))
+    has_sec = has_numbered_section(text, r"他人的评价与批评")
     if has_signal and not has_sec:
         rep.add(WARN, "批评专节", "报告出现争议/质疑/批评信号，但无「他人的评价与批评」专节", "有公开争议时设专节正反并列、每条带可信度与锚点")
     elif has_sec:
@@ -241,11 +202,9 @@ def check_attribution(rep, text):
 
 def check_conclusion_evidence(rep, body, appendix):
     """P1-1：结论节锚点指向 C/D 级且未标「仅作旁证」→ WARN"""
-    cm = re.search(r"^##\s*[一二三四五六七八九十]+、\s*先看结论", body, re.M)
-    if not cm:
+    if not has_numbered_section(body, r"先看结论"):
         return
-    nxt = re.search(r"^##\s+", body[cm.end():], re.M)
-    csec = body[cm.start(): cm.end() + (nxt.start() if nxt else len(body))]
+    csec = numbered_section(body, r"先看结论")
     concl_e = set(E_MARK.findall(csec))
     if not concl_e:
         return
@@ -282,7 +241,7 @@ def main(argv=None):
         return 2
     text = p.read_text(encoding="utf-8", errors="replace")
     body, appendix = split_appendix(text)
-    rep = Report()
+    rep = CheckReport()
     check_xref(rep, body, appendix)
     check_inline_anchor(rep, body)
     check_meta(rep, text)

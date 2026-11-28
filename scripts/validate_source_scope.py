@@ -5,33 +5,17 @@ This checks structure and internal consistency only. It cannot verify consent,
 organizational authority, account permissions, or the truth of user assertions.
 """
 import argparse
-import json
 import re
 import sys
-from datetime import date
-from pathlib import Path
+
+from insight_core.checks import print_failures
+from insight_core.jsonio import load_json
+from insight_core.schema import is_iso_date, require_fields
 
 SCOPE_ID = re.compile(r"^SCP\d{3,}$")
 PRIVATE_CLASSES = {"self_private", "third_party_private", "organization_private"}
 SCOPE_CLASSES = PRIVATE_CLASSES | {"public"}
 FORBIDDEN_OPERATIONS = {"write", "delete", "post", "send", "message", "like", "follow", "share", "purchase"}
-
-
-def is_date(value):
-    if not isinstance(value, str):
-        return False
-    try:
-        return date.fromisoformat(value).isoformat() == value
-    except ValueError:
-        return False
-
-
-def load_json(path, label, errors):
-    try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        errors.append(f"{label}: cannot read valid UTF-8 JSON ({type(exc).__name__})")
-        return None
 
 
 def validate_manifest(data):
@@ -58,9 +42,7 @@ def validate_manifest(data):
         if not isinstance(scope, dict):
             errors.append(f"{p} must be an object")
             continue
-        missing = sorted(required - scope.keys())
-        if missing:
-            errors.append(f"{p} missing: {', '.join(missing)}")
+        if not require_fields(scope, required, p, errors):
             continue
         sid = scope["scope_id"]
         if not isinstance(sid, str) or not SCOPE_ID.fullmatch(sid):
@@ -86,7 +68,7 @@ def validate_manifest(data):
             errors.append(f"{p} material_types must be a non-empty array of supported values")
 
         window = scope["time_range"]
-        if not isinstance(window, dict) or not is_date(window.get("start")) or not is_date(window.get("end")):
+        if not isinstance(window, dict) or not is_iso_date(window.get("start")) or not is_iso_date(window.get("end")):
             errors.append(f"{p} time_range.start/end must be real YYYY-MM-DD dates")
         elif window["start"] > window["end"]:
             errors.append(f"{p} time_range.start must not be after end")
@@ -98,7 +80,7 @@ def validate_manifest(data):
             for key in ("self_confirmed", "subject_consent_confirmed", "organization_approval_confirmed", "identifiable_third_party_subjects"):
                 if not isinstance(auth.get(key), bool):
                     errors.append(f"{p} authorization.{key} must be boolean")
-            if not is_date(auth.get("confirmed_at")):
+            if not is_iso_date(auth.get("confirmed_at")):
                 errors.append(f"{p} authorization.confirmed_at must be a real YYYY-MM-DD date")
             if subject == "self" and auth.get("self_confirmed") is not True:
                 errors.append(f"{p} self data requires explicit user confirmation")
@@ -175,7 +157,7 @@ def validate_manifest(data):
                     errors.append(f"{p} external approval must disclose whether retention is known")
                 if not isinstance(ext.get("retention_disclosure"), str) or not ext["retention_disclosure"].strip():
                     errors.append(f"{p} external approval must record retention disclosure or state unknown")
-                if not is_date(ext.get("consent_confirmed_at")):
+                if not is_iso_date(ext.get("consent_confirmed_at")):
                     errors.append(f"{p} external approval requires task-scoped consent_confirmed_at date")
                 if ext.get("retention_status") == "unknown" and ext.get("unknown_retention_accepted") is not True:
                     errors.append(f"{p} unknown retention requires explicit user acceptance")
@@ -200,7 +182,7 @@ def validate_manifest(data):
             if not isinstance(retention.get("keep_derived_summary"), bool):
                 errors.append(f"{p} retention.keep_derived_summary must be boolean")
             expiry = retention.get("expires_on")
-            if expiry is not None and not is_date(expiry):
+            if expiry is not None and not is_iso_date(expiry):
                 errors.append(f"{p} retention.expires_on must be null or a real YYYY-MM-DD date")
             if mode == "explicit_expiry" and expiry is None:
                 errors.append(f"{p} explicit_expiry requires expires_on")
@@ -277,11 +259,11 @@ def main(argv=None):
         if args.claims:
             errors.extend(validate_claim_links(args.claims, ids))
     if errors:
-        print("✗ Source-scope structure invalid:")
-        for error in errors:
-            print("  - " + error)
-        print("Note: structural checks cannot verify consent, organizational approval, account permissions, or data handling by external services.")
-        return 1
+        return print_failures(
+            "✗ Source-scope structure invalid:", errors,
+            "Note: structural checks cannot verify consent, organizational approval, "
+            "account permissions, or data handling by external services.",
+        )
     print("✓ Source-scope structure valid. Authorization and real-world permissions still require human confirmation.")
     return 0
 

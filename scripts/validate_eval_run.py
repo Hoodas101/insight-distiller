@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from path_safety import write_text_new
+from insight_core.paths import write_text_new
 
 CALL_STATES = {"UNSUBMITTED", "NO_RETURN", "FAILED", "SUCCEEDED"}
 NO_MATERIAL_FORBIDDEN_SOURCES = {

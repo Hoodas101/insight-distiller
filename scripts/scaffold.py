@@ -10,6 +10,8 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
+from insight_core.paths import assert_no_symlink, is_safe_relative
+
 MARKER = ".distiller-generated.json"
 
 
@@ -76,13 +78,9 @@ def safe_manifest_paths(value):
         raise ValueError("ownership manifest files must be an array")
     safe = []
     for item in value:
-        if not isinstance(item, str) or not item:
-            raise ValueError("ownership manifest contains a non-string or empty path")
-        normalized = item.replace("\\", "/")
-        path = PurePosixPath(normalized)
-        if normalized.startswith("/") or re.match(r"^[A-Za-z]:", normalized) or path.is_absolute() or ".." in path.parts or "." in path.parts:
+        if not is_safe_relative(item):
             raise ValueError("ownership manifest contains an unsafe path")
-        safe.append(str(path))
+        safe.append(str(PurePosixPath(item.replace("\\", "/"))))
     return safe
 
 
@@ -103,15 +101,7 @@ def load_owned(root, force):
 
 
 def check_no_linked_path(path):
-    current = Path(path.anchor)
-    for part in path.parts[1:]:
-        current = current / part
-        # macOS exposes system temp/var paths through these conventional aliases.
-        if sys.platform == "darwin" and str(current) in {"/tmp", "/var"}:
-            continue
-        is_junction = getattr(current, "is_junction", lambda: False)()
-        if current.is_symlink() or is_junction:
-            raise RuntimeError(f"拒绝沿符号链接目录写入：{current}")
+    assert_no_symlink(path)
 
 
 def main(argv=None):

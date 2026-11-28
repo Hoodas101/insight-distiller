@@ -21,34 +21,13 @@ import sys
 import argparse
 from pathlib import Path
 
+from insight_core.markdown import numbered_section, table_rows
+
 for _s in (sys.stdout, sys.stderr):
     try:
         _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-
-
-def section(text, pattern):
-    """取第一个匹配标题的节内容（到下一个同级标题为止）"""
-    m = re.search(r"^##\s+[一二三四五六七八九十]+、\s*" + pattern + r"[^\n]*\n", text, re.M)
-    if not m:
-        return ""
-    rest = text[m.end():]
-    nxt = re.search(r"^##\s+", rest, re.M)
-    return rest[:nxt.start()] if nxt else rest
-
-
-def table_rows(sec):
-    rows = []
-    for line in sec.split("\n"):
-        st = line.strip()
-        if not st.startswith("|"):
-            continue
-        cells = [c.strip() for c in st.strip("|").split("|")]
-        if re.match(r"^[\s\-:|]+$", "".join(cells)):
-            continue
-        rows.append(cells)
-    return rows
 
 
 def extract_title(text):
@@ -81,9 +60,9 @@ def main(argv=None):
     refs.mkdir(parents=True, exist_ok=True)
 
     # SKILL.md 骨架
-    concl = section(text, r"先看结论")
-    models = section(text, r"思维模型与判断方法")
-    bounds = section(text, r"使用边界")
+    concl = numbered_section(text, r"先看结论")
+    models = numbered_section(text, r"思维模型与判断方法")
+    bounds = numbered_section(text, r"使用边界")
     skill = f'''---
 name: {person}-analysis
 description: 基于蒸馏报告抽取的运行时分析草稿；需人工审校与来源核验后方可使用。
@@ -151,7 +130,7 @@ description: 基于蒸馏报告抽取的运行时分析草稿；需人工审校�
     (refs / "claims.jsonl").write_text("\n".join(claims) + ("\n" if claims else ""), encoding="utf-8")
 
     # casebook.md 草稿
-    cases = table_rows(section(text, r"典型案例"))
+    cases = table_rows(numbered_section(text, r"典型案例"))
     case_md = ["# 案例库（草稿，待人工审校出处与授权）", ""]
     for i, row in enumerate(cases[1:], 1):  # 跳过表头
         if len(row) < 2 or "…" in row[0]:
@@ -164,7 +143,7 @@ description: 基于蒸馏报告抽取的运行时分析草稿；需人工审校�
     (refs / "casebook.md").write_text("\n".join(case_md), encoding="utf-8")
 
     # voice.md 草稿
-    voice = section(text, r"说话方式与表达")
+    voice = numbered_section(text, r"说话方式与表达")
     voice_md = ["# 表达与原话（草稿，待人工审校授权与逐字校验）", "",
                 voice.strip()[:2000] or "[报告未抽到表达材料；证据不足时可在 FIDELITY.md 写明省略，禁止编造金句。]",
                 "", "> 注意：只记录带出处的原话与表达规则，不仿写独特措辞、不做「像不像本人」测试。"]

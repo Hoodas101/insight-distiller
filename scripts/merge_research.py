@@ -5,7 +5,8 @@ import re
 import sys
 from pathlib import Path
 
-from source_utils import is_public_http_url
+from insight_core.locators import PLACEHOLDER, find_urls, has_locator
+from insight_core.urls import is_public_http_url
 
 ROUTE_LABELS = {
     "01-writings": "著作与长文",
@@ -17,25 +18,7 @@ ROUTE_LABELS = {
     "05-decisions": "决策与行动",
     "06-timeline": "时间线与近况",
 }
-PLACEHOLDERS = re.compile(r"\[待填|【待填|\bTODO\b", re.I)
 PROTECTED_PREFIXES = ("holdout", "sealed", "封存题", "封存件", "评分键", "题目-")
-
-
-def safe_url(raw):
-    return is_public_http_url(raw.rstrip(".,;。；)）]"))
-
-
-def has_locator(line):
-    if PLACEHOLDERS.search(line):
-        return False
-    urls = re.findall(r"https?://[^\s<>\])}]+", line)
-    if any(safe_url(url) for url in urls):
-        return True
-    return bool(re.search(
-        r"(?:第\s*\d+\s*页|页码\s*[:：]?\s*\d+|\bp{1,2}\.\s*\d+|"
-        r"ISBN\s*[:：]?\s*[\dX-]+|DOI\s*[:：]?\s*10\.\d{4,9}/\S+|"
-        r"\b\d{2}:\d{2}(?::\d{2})?\b|第\s*\d+\s*章)", line, re.I
-    ))
 
 
 def count_sources(content):
@@ -54,7 +37,7 @@ def count_sources(content):
             continue
         if not re.match(r"^(?:[-*+]|\d+[.、)]|\|)", line) or not has_locator(line):
             continue
-        urls = [u.rstrip(".,;。；)）]") for u in re.findall(r"https?://[^\s<>\])}]+", line) if safe_url(u)]
+        urls = [url for url in find_urls(line) if is_public_http_url(url)]
         unique_urls.update(urls)
         if re.search(r"一手|primary|本人(?:著作|访谈|演讲|所写)|原始材料", line, re.I):
             primary += 1
@@ -80,7 +63,7 @@ def findings(content):
     records = []
     for raw in content.splitlines():
         line = raw.strip()
-        if PLACEHOLDERS.search(line) or not has_locator(line):
+        if PLACEHOLDER.search(line) or not has_locator(line):
             continue
         if re.match(r"^(?:[-*+] |\d+[.、)] |\|)", line):
             records.append(line)

@@ -8,8 +8,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from path_safety import symlink_component
-from source_utils import is_public_http_url
+from insight_core.paths import find_symlink_component
+from insight_core.urls import is_public_http_url
 
 
 def validate_url(value):
@@ -42,11 +42,11 @@ def download(url, output_dir="."):
     if not validate_url(url):
         return 2, "仅接受公开 YouTube http(s) URL；拒绝本地、私有或非 HTTP 地址。"
     out = Path(output_dir).expanduser()
-    linked = symlink_component(out)
+    linked = find_symlink_component(out)
     if linked:
         return 2, f"输出路径包含符号链接组件，拒绝写入：{linked}"
     out.mkdir(parents=True, exist_ok=True)
-    linked = symlink_component(out)
+    linked = find_symlink_component(out)
     if linked:
         return 2, f"输出路径包含符号链接组件，拒绝写入：{linked}"
     exe = shutil.which("yt-dlp")
@@ -69,7 +69,7 @@ def download(url, output_dir="."):
                 errors.append(err)
             if not files:
                 continue
-            linked = symlink_component(out)
+            linked = find_symlink_component(out)
             if linked:
                 return 2, f"输出路径包含符号链接组件，拒绝写入：{linked}"
             conflicts = [out / file.name for file in files if (out / file.name).exists()]

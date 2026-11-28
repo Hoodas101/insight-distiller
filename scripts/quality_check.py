@@ -13,10 +13,13 @@
 
 import re
 import sys
-import json
 from datetime import date
 from pathlib import Path
-from source_utils import is_public_http_url
+
+from insight_core.checks import BAD, OK, WARN, CheckReport
+from insight_core.claim_ledger import validate_ledger
+from insight_core.locators import PLACEHOLDER, has_locator
+from insight_core.markdown import find_section, sections, split_frontmatter
 
 # Windows 的 GBK 控制台打不出 ✓ 和中文，统一成 UTF-8
 for _s in (sys.stdout, sys.stderr):
@@ -24,8 +27,6 @@ for _s in (sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-
-OK, WARN, BAD = "✓", "!", "✗"
 
 DESC_SOFT = 300    # description 的建议上限；不是质量或覆盖度门槛
 DESC_HARD = 1024   # 常见宿主的硬上限，超过会报错
@@ -52,93 +53,18 @@ ABS_PATH = re.compile(
 )
 
 
-class Report:
-    def __init__(self):
-        self.rows = []
-
-    def add(self, mark, name, msg, fix=""):
-        self.rows.append((mark, name, msg, fix))
-
-    def dump(self):
-        for mark, name, msg, fix in self.rows:
-            print(f"  {mark} {name}：{msg}")
-            if fix and mark != OK:
-                print(f"      → {fix}")
-        bad = sum(1 for row in self.rows if row[0] == BAD)
-        warn = sum(1 for row in self.rows if row[0] == WARN)
-        print("-" * 56)
-        if bad:
-            print(f"{bad} 项必须修（✗），{warn} 项提醒（!）。按建议逐项处理，再跑一遍。")
-        elif warn:
-            print(f"必备件齐了，有 {warn} 项提醒。请按 validation-playbook.md 进行适用的验证。")
-        else:
-            print("必备件齐了。静态检查不代表来源真实性或任务效用已验证。")
-        return 1 if bad else 0
-
-
-def split_frontmatter(text):
-    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.DOTALL)
-    if not m:
-        return {}, text
-    fm, body = m.group(1), text[m.end():]
-    data = {}
-    key = None
-    for line in fm.split("\n"):
-        km = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
-        if km and not line.startswith(" "):
-            key = km.group(1)
-            val = km.group(2).strip()
-            data[key] = "" if val in ("|", ">", "|-", ">-") else val.strip("\"'")
-        elif key and line.startswith(" "):
-            data[key] = (data[key] + " " + line.strip()).strip()
-    return data, body
-
-
-def sections(body, level=2):
-    """按 ## 标题切段，返回 [(标题, 正文)]。代码块里的 # 不算标题。"""
-    out, title, buf, fence = [], None, [], False
-    mark = "#" * level + " "
-    for line in body.split("\n"):
-        if line.lstrip().startswith("```"):
-            fence = not fence
-        if not fence and line.startswith(mark):
-            if title is not None:
-                out.append((title, "\n".join(buf)))
-            title, buf = line[len(mark):].strip(), []
-        else:
-            buf.append(line)
-    if title is not None:
-        out.append((title, "\n".join(buf)))
-    return out
-
-
-def find(secs, pattern):
-    rx = re.compile(pattern, re.IGNORECASE)
-    for title, text in secs:
-        if rx.search(title):
-            return title, text
-    return None, None
-
-
 def list_items(text):
     """无序和有序列表项都算（顶格的）。"""
     return re.findall(r"^(?:[-*+]|\d+[.、)])\s+\S", text, re.MULTILINE)
 
 
 def has_source(text):
-    """仅识别可定位的来源线索；年份、出处字样或 URL 外形不算证据。"""
-    if PLACEHOLDER.search(text):
-        return False
-    urls = re.findall(r"https?://[^\s<>\])}]+", text)
-    if any(is_public_http_url(raw.rstrip(".,;。；)）]")) for raw in urls):
-        return True
-    return bool(re.search(
-        r"(?:第\s*\d+\s*页|页码\s*[:：]?\s*\d+|\bp{1,2}\.\s*\d+|ISBN\s*[:：]?\s*[\dX-]+|DOI\s*[:：]?\s*10\.\d{4,9}/\S+|\b\d{2}:\d{2}(?::\d{2})?\b|第\s*\d+\s*章)", text, re.I
-    ))
+    """仅识别可定位的来源线索；占位符、年份、出处字样或 URL 外形不算证据。"""
+    return has_locator(text)
 
 
 def check_sources(rep, secs):
-    title, text = find(secs, r"来源|source|reference")
+    title, text = find_section(secs, r"来源|source|reference")
     if text is None:
         rep.add(BAD, "来源", "没有来源一节", "列出可定位来源；来源类别和比例按材料实际情况报告")
         return
@@ -193,7 +119,7 @@ def boundary_actions(text):
 
 
 def check_boundary(rep, secs, v2):
-    title, text = find(secs, r"边界|boundar")
+    title, text = find_section(secs, r"边界|boundar")
     if text is None:
         rep.add(BAD, "边界", "没有边界一节", "写清他熟悉的、可以推断的、沉默与盲区三格，以及这个 Skill 的局限")
         return
@@ -235,7 +161,7 @@ def method_blocks(text):
 def check_facts(rep, root, secs):
     """检查事实字段与来源台账；建议数量不足只告警，不诱导补造。"""
     fm_path = root / "references" / "facts.md"
-    title, t = find(secs, r"硬事实|事实速查|facts?")
+    title, t = find_section(secs, r"硬事实|事实速查|facts?")
     inline = len(re.findall(r"(?m)^\|\s*F\d+\s*\|", t or ""))
     if not fm_path.exists():
         if inline:
@@ -320,7 +246,7 @@ def check_judgment(rep, root, secs, text):
             else:
                 rep.add(OK, "判据层", f"{len(entries)} 条命题包含证据与边界字段；内容仍需人工核验")
 
-    title, jsec = find(secs, r"判断与排序|判断框架|判据|judgment")
+    title, jsec = find_section(secs, r"判断与排序|判断框架|判据|judgment")
     if jsec is not None and (not re.search(r"证据|来源", jsec) or not re.search(r"未知|边界|推断|不确定", jsec)):
         rep.add(WARN, "判断摘要", "未明显区分依据与边界", "说明哪些内容有来源支持、哪些是有限推断或未知")
     elif jsec is not None:
@@ -334,7 +260,7 @@ def check_methods(rep, root, secs):
     if mm_path.exists():
         src = mm_path.read_text(encoding="utf-8", errors="replace")
         blocks += method_blocks(src)
-    title, t = find(secs, r"方法|methods?")
+    title, t = find_section(secs, r"方法|methods?")
     if t:
         blocks += method_blocks(t)
 
@@ -384,7 +310,7 @@ def check_xref(rep, root, secs):
                     "编号是引用锚点，重号会让两处引用指向不同条目；新增往后接，不改旧号")
 
     # 速查表里的编号必须在台账里有条目
-    title, tab = find(secs, r"硬事实|事实速查|facts?")
+    title, tab = find_section(secs, r"硬事实|事实速查|facts?")
     inline = set(re.findall(r"(?m)^\|\s*(F\d+)\s*\|", tab or ""))
     orphan = inline - fx
     if orphan:
@@ -416,7 +342,7 @@ def check_xref(rep, root, secs):
 
 def check_v3_extra(rep, secs):
     """附加交付检查：使用边界、覆盖度和公开材料代表性。漏项可能导致误用。"""
-    title, t = find(secs, r"边界|boundar")
+    title, t = find_section(secs, r"边界|boundar")
     if t is None:
         return
     miss = []
@@ -451,7 +377,7 @@ def check_number_consistency(rep, root, secs):
     fm_path = root / "references" / "facts.md"
     if not fm_path.exists():
         return
-    title, tab = find(secs, r"硬事实|事实速查|facts?")
+    title, tab = find_section(secs, r"硬事实|事实速查|facts?")
     if not tab:
         return
 
@@ -558,7 +484,7 @@ def check_confidence(rep, root):
         rep.add(OK, "置信度", f"{checked} 条都在四档内")
 
 
-PLACEHOLDER = re.compile(r"\[待填|\bTODO\b|【待填")
+
 
 
 def check_placeholder(rep, root, text):
@@ -584,12 +510,7 @@ def check_claim_ledger(rep, root):
     if not path.is_file():
         rep.add(BAD, "证据台账", "缺少 references/claims.jsonl", "为每项重要事实、表述、行动、评价或推断建立结构化证据记录")
         return
-    try:
-        from validate_claim_ledger import validate_ledger
-        errors = validate_ledger(path)
-    except Exception as e:
-        rep.add(BAD, "证据台账", f"验证器运行失败：{type(e).__name__}", "检查 validate_claim_ledger.py 是否随 Skill 一起存在")
-        return
+    errors = validate_ledger(path)
     if errors:
         rep.add(BAD, "证据台账", f"结构错误 {len(errors)} 项：" + "; ".join(errors[:3]), "按 claim-ledger-schema.md 修正；结构通过仍不等于事实核验")
     else:
@@ -698,7 +619,7 @@ def check_holdout_separation(rep, root):
 
 def check_v2(rep, root, secs, text, v3=False):
     # Safe operating rules
-    title, t = find(secs, r"使用规则|使用说明|运行纪律|how to use")
+    title, t = find_section(secs, r"使用规则|使用说明|运行纪律|how to use")
     if t is None:
         rep.add(BAD, "运行纪律", "没有「使用规则」一节", "说明第三人称归因、事实/推断区分、来源回查、隐私与高风险边界")
     else:
@@ -712,21 +633,21 @@ def check_v2(rep, root, secs, text, v3=False):
             rep.add(OK, "运行纪律", "身份边界、来源、推断和隐私要点齐")
 
     # Actions and methods are evidence-dependent and are not universal requirements.
-    title, t = find(secs, r"招式|可观察的行为模式|可观察行动|动手|moves?\b")
+    title, t = find_section(secs, r"招式|可观察的行为模式|可观察行动|动手|moves?\b")
     if t is not None:
         subs = sections(t, 3)
         if subs and any(not has_source(b) for _, b in subs):
             rep.add(WARN, "行为模式", "部分条目缺可定位来源", "补充来源定位；质量检查不做联网核验")
 
     # Expression notes are descriptive only; do not require copied quotations.
-    title, t = find(secs, r"表达材料语境|表达特征|材料语境|表达|expression-context")
+    title, t = find_section(secs, r"表达材料语境|表达特征|材料语境|表达|expression-context")
     if t is not None and not re.search(r"不仿|不模仿|不复刻|仅描述|只描述", t):
         rep.add(BAD, "表达材料语境", "缺少用途边界", "明确只作描述，不复刻独特声音或把生成文本包装为本人发言")
     elif t is not None:
         rep.add(OK, "表达材料语境", "明确为材料描述而非生成目标")
 
     # 案例
-    title, t = find(secs, r"案例|case")
+    title, t = find_section(secs, r"案例|case")
     casebook = root / "references" / "casebook.md"
     indexed = set(re.findall(r"\bC\d+\b", t or ""))
     if not casebook.exists() and indexed:
@@ -762,7 +683,7 @@ def check_v2(rep, root, secs, text, v3=False):
     # Expression-context notes are optional; never require a quotation library.
 
     # Differences/tensions are optional; do not invent contradictions to fill a quota.
-    title, t = find(secs, r"差异|冲突|张力|矛盾|tension")
+    title, t = find_section(secs, r"差异|冲突|张力|矛盾|tension")
     if t is not None:
         rep.add(OK, "差异与冲突", "已提供相关说明；仍需人工核对来源")
 
@@ -794,17 +715,17 @@ def check_v2(rep, root, secs, text, v3=False):
 
 
 def check_v1(rep, secs, text):
-    title, t = find(secs, r"心智模型|mental model")
+    title, t = find_section(secs, r"心智模型|mental model")
     n = len(sections(t, 3)) if t else 0
     rep.add(WARN if n == 0 else OK, "解释框架", f"{n} 项；仅报告结构，不设数量门槛")
     if t and not re.search(r"局限|失效|不适用|盲区|limit", t, re.IGNORECASE):
         rep.add(BAD, "模型局限", "心智模型没有写失效条件")
-    title, t = find(secs, r"表达|说话|voice|expression")
+    title, t = find_section(secs, r"表达|说话|voice|expression")
     if t is None:
         rep.add(BAD, "表达", "没有表达一节")
     else:
         rep.add(OK, "表达", "有")
-    title, t = find(secs, r"张力|矛盾|没想清楚|价值观|tension")
+    title, t = find_section(secs, r"张力|矛盾|没想清楚|价值观|tension")
     if t is None or not re.search(r"张力|矛盾|tension|paradox", t, re.IGNORECASE):
         rep.add(BAD, "内在张力", "没找到张力或矛盾的记录")
     else:
@@ -830,12 +751,12 @@ def main(argv=None):
     secs = sections(body, 2)
     current_markers = (
         (root / "references" / "claims.jsonl").is_file()
-        or find(secs, r"使用规则|使用说明|运行纪律|how to use")[1] is not None
+        or find_section(secs, r"使用规则|使用说明|运行纪律|how to use")[1] is not None
     )
     if not current_markers and not args.legacy:
         print(f"✗ {root.name} 看起来是旧版骨架。默认不降级检查；迁移审阅请显式运行 --legacy。旧版检查不能代表当前发布标准。")
         return 1
-    rep = Report()
+    rep = CheckReport()
     skel = "当前格式；事实、方法、案例、判据与内核按材料可选" if current_markers else "旧版迁移审阅"
     print(f"机检：{root.name}（{skel}）")
     if args.legacy: print("⚠ 旧版审阅模式：无论结构检查结果如何，不能作为当前发布通过。")
@@ -850,7 +771,13 @@ def main(argv=None):
         check_v1(rep, secs, text)
         check_placeholder(rep, root, text)
         rep.add(BAD, "发布标准", "旧版结构不满足当前标准", "按当前模板迁移后再做完整验证")
-    code = rep.dump()
+    code = rep.dump(
+        bad_msg=f"{sum(1 for row in rep.rows if row[0] == BAD)} 项必须修（✗），"
+                f"{sum(1 for row in rep.rows if row[0] == WARN)} 项提醒（!）。按建议逐项处理，再跑一遍。",
+        warn_msg=f"必备件齐了，有 {sum(1 for row in rep.rows if row[0] == WARN)} 项提醒。"
+                 "请按 validation-playbook.md 进行适用的验证。",
+        ok_msg="必备件齐了。静态检查不代表来源真实性或任务效用已验证。",
+    )
     if args.legacy: return max(code, 1)
     return code
 

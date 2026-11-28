@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from insight_core.jsonio import read_jsonl
+
 INDEX_FILES = {
     "heuristic": "heuristic-index.jsonl",
     "case": "case-index.jsonl",
@@ -36,21 +38,10 @@ def _read_jsonl(path: Path, kind: str) -> tuple[list[dict[str, Any]], list[str]]
     rows: list[dict[str, Any]] = []
     errors: list[str] = []
     seen: set[str] = set()
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError) as error:
-        return [], [f"{path.name}: cannot read UTF-8 file ({error})"]
-    for line_no, line in enumerate(lines, 1):
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError as error:
-            errors.append(f"{path.name}:{line_no}: invalid JSON ({error.msg})")
-            continue
-        if not isinstance(row, dict):
-            errors.append(f"{path.name}:{line_no}: each row must be a JSON object")
-            continue
+    parsed = read_jsonl(path, path.name, errors)
+    if parsed is None:
+        return [], errors
+    for line_no, row in parsed:
         identifier = row.get("id")
         if not isinstance(identifier, str) or not ID_PATTERNS[kind].fullmatch(identifier):
             errors.append(f"{path.name}:{line_no}: id must match {ID_PATTERNS[kind].pattern}")
