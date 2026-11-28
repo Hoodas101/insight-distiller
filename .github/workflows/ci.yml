@@ -22,3 +22,20 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Example report gate
         run: python scripts/check_report.py examples/example-report.md --strict
+
+  windows:
+    # 摘要里声明了跨平台，这里才验证得到：路径分隔符、控制台编码、junction 分支
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Architecture constraints
+        run: python scripts/arch_check.py
+      - name: Unit and contract tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m unittest discover -s tests -v
+      - name: Example report gate
+        run: python scripts/check_report.py examples/example-report.md --strict
