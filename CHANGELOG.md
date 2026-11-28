@@ -11,7 +11,7 @@
 
 ### 防回归
 - `scripts/arch_check.py`：导入边界、内核复用下限、CLI 契约、文档链接与脚本登记。
-- `tests/`：94 项测试（内核单元、CLI 契约、架构检查、`quality_check` 逐项特征测试）；`make verify` 一次跑完。
+- `tests/`：96 项测试（内核单元、CLI 契约、架构检查、`quality_check` 逐项特征测试）；`make verify` 一次跑完。
 - `quality_check.py` 的每个检查项都有独立触发用例（`tests/quality_fixture.py` 提供零阻断基线 + 单点变异），判定漂移即失败；已用三个变异探针验证灵敏度。
 - GitHub Actions：Python 3.9 / 3.12 双版本，架构检查 + 测试 + 示例报告 strict 机检。
 

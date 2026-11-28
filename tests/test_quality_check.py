@@ -208,6 +208,12 @@ class CaseTest(Base):
         _, rows = self.check()
         self.assert_mark(rows, "人物默认件", "!")
 
+    def test_missing_casebook_warns_and_breaks_index(self):
+        (self.root / "references" / "casebook.md").unlink()
+        _, rows = self.check()
+        self.assert_mark(rows, "人物默认件", "!")
+        self.assert_mark(rows, "案例索引", "✗")
+
     def test_two_cards_warns(self):
         qf.replace(self.root, "SKILL.md", "- C03：连续三年只做一件事。\n", "")
         text = qf.read(self.root, "references/casebook.md")
@@ -299,6 +305,14 @@ class EvidenceTest(Base):
         (self.root / "references" / "claims.jsonl").unlink()
         _, rows = self.check()
         self.assert_mark(rows, "证据台账", "✗")
+
+    def test_usage_section_alone_keeps_current_format(self):
+        """claims.jsonl 缺失但仍有「使用规则」节时，不能降级成旧版路径。"""
+        (self.root / "references" / "claims.jsonl").unlink()
+        code, rows, out = qf.run_quality_full(self.root)
+        self.assertNotIn("旧版骨架", out)
+        self.assert_mark(rows, "运行纪律", "✓")
+        self.assertEqual(code, 1)  # 只因证据台账缺失而阻断
 
     def test_broken_claim_ledger_is_blocking(self):
         qf.write(self.root, "references/claims.jsonl", "{not json}\n")

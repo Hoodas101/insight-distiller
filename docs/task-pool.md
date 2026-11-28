@@ -4,7 +4,7 @@
 
 | # | 事项 | 价值 | 风险/成本 | 建议时机 |
 | --- | --- | --- | --- | --- |
-| 1 | 拆分 `quality_check.py`（约 740 行，20+ 检查项）为 `insight_core/quality/` 子模块 | 中高：单文件是最大维护单元，影响并行开发 | 中：逐项特征测试已就位（`tests/test_quality_check.py`，61 项），拆分时判定漂移会立刻失败；剩余成本是机械迁移 | 下一轮可直接开工 |
+| 1 | 拆分 `quality_check.py`（约 740 行，20+ 检查项）为 `insight_core/quality/` 子模块 | 中高：单文件是最大维护单元，影响并行开发 | 中：逐项特征测试已就位（`tests/test_quality_check.py`，63 项），拆分时判定漂移会立刻失败；剩余成本是机械迁移 | 下一轮可直接开工 |
 | 2 | 合并主题邻近的 references（research 三件套、extraction 两件套） | 中：减少规则重复表述 | 高：需逐句人工校对语义，错合并会改变流程 | 有真实使用反馈后再做 |
 | 3 | 补 `check_report` 边界用例（空报告、英文报告、超长锚点、表格内锚点） | 中：现只有 2 个正样本 + 1 个负样本 | 低 | 下一轮优先 |
 | 4 | Windows CI（路径分隔符、junction 分支） | 中：声明跨平台但未验证 | 低 | 有 Windows 用户时 |
@@ -15,7 +15,7 @@
 
 ## 已完成
 
-- `quality_check.py` 逐项特征测试：`tests/test_quality_check.py` 61 项 + `tests/quality_fixture.py` 基线夹具；
+- `quality_check.py` 逐项特征测试：`tests/test_quality_check.py` 63 项 + `tests/quality_fixture.py` 基线夹具；
   用三个变异探针（放宽过期阈值、关闭置信度校验、关闭边界动作校验）验证过灵敏度，改坏即红。
   这解除了第 1 项"先补测试再拆"的前置条件。
 
