@@ -7,6 +7,9 @@ import json
 import sys
 from pathlib import Path
 from insight_core.paths import write_text_new
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
 
 CALL_STATES = {"UNSUBMITTED", "NO_RETURN", "FAILED", "SUCCEEDED"}
 NO_MATERIAL_FORBIDDEN_SOURCES = {

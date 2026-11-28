@@ -8,7 +8,9 @@ import argparse
 import re
 import sys
 
-from insight_core.checks import print_failures
+from insight_core.checks import ensure_utf8_console, print_failures
+
+ensure_utf8_console()
 from insight_core.jsonio import load_json
 from insight_core.schema import is_iso_date, require_fields
 

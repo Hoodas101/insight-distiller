@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 """Validate claim-ledger JSONL structure; never performs network or truth verification."""
 import argparse
-import sys
 
-from insight_core.checks import print_failures
+from insight_core.checks import ensure_utf8_console, print_failures
 from insight_core.claim_ledger import validate_ledger
 
-for _s in (sys.stdout, sys.stderr):
-    try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+ensure_utf8_console()
 
 
 def main(argv=None):

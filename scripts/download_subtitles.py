@@ -10,6 +10,9 @@ from pathlib import Path
 
 from insight_core.paths import find_symlink_component
 from insight_core.urls import is_public_http_url
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
 
 
 def validate_url(value):

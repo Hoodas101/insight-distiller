@@ -6,16 +6,11 @@ verify that authorization is genuine, stop/cancel network or provider work, or
 prove what a third party actually received, retained, or deleted.
 """
 import argparse
-import sys
 
-from insight_core.checks import print_failures
+from insight_core.checks import ensure_utf8_console, print_failures
 from insight_core.task_scope import load_manifest, validate_claim_links, validate_manifest
 
-for _s in (sys.stdout, sys.stderr):
-    try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+ensure_utf8_console()
 
 
 def main(argv=None):

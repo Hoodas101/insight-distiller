@@ -16,18 +16,14 @@ FIDELITY.md 固定写"状态：未验证；来源报告：<文件名>；需人�
     python3 promote_report_to_skill.py <report.md> <out-dir> [--person 名称] [--force]
 """
 
-import re
-import sys
 import argparse
+import re
 from pathlib import Path
 
+from insight_core.checks import ensure_utf8_console
 from insight_core.markdown import numbered_section, table_rows
 
-for _s in (sys.stdout, sys.stderr):
-    try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+ensure_utf8_console()
 
 
 def extract_title(text):

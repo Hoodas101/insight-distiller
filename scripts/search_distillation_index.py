@@ -14,6 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from insight_core.jsonio import read_jsonl
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
 
 INDEX_FILES = {
     "heuristic": "heuristic-index.jsonl",

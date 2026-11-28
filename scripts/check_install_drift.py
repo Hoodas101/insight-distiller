@@ -17,6 +17,10 @@ import os
 import sys
 from pathlib import Path
 
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
+
 # 单一来源：make install 通过 --print-excludes 读取，不另写一份
 SHIPPED_EXCLUDE = (
     ".git/",

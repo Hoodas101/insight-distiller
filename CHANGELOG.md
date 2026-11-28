@@ -18,6 +18,10 @@
 - 新增索引校验 2 项、安装漂移 6 项、架构子包约束 2 项；测试总数 96 → 113。
 - `tests/testutil.py` 显式以 UTF-8 读子进程输出：在 `LC_ALL=C` 下验证通过，Windows 不再因代码页解不了中文与 ✓/✗。
 
+### 修复
+- 15 个 CLI 全部补 `ensure_utf8_console()`：此前只有 2 个处理了控制台编码，其余在 Windows（cp1252 / GBK）下打印 ✓ 与中文会抛 `UnicodeEncodeError`。`arch_check.py` 增加对应规则，漏写即报错。
+- CI 的 3.9 作业固定 `ubuntu-24.04`：`ubuntu-latest` 已切到 26.04，`setup-python` 在该镜像上取不到 3.9。
+
 ### 文档
 - `README.en.md`：英文版，与中文版同结构、双向链接。
 - `docs/architecture.md`：子包边界、模块职责、硬约束第 3 条。

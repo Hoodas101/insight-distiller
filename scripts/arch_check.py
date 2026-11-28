@@ -12,6 +12,10 @@ import re
 import sys
 from pathlib import Path
 
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 CORE = SCRIPTS / "insight_core"
@@ -141,6 +145,8 @@ def _check_cli_contract(errors: list[str]) -> None:
             errors.append(f"{path.name}: CLI 必须提供 main() 与 __main__ 入口")
         if re.search(r"^class\s+(CheckReport|Report)\b", text, re.M):
             errors.append(f"{path.name}: 检查结果模型只能在 insight_core/checks.py 定义")
+        if "ensure_utf8_console()" not in text:
+            errors.append(f"{path.name}: CLI 必须调用 ensure_utf8_console()，否则 Windows 控制台打不出 ✓ 与中文")
 
 
 def _local_links(text: str) -> list[str]:

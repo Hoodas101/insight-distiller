@@ -8,6 +8,9 @@ import json
 import sys
 from pathlib import Path
 from insight_core.paths import write_text_new
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
 
 CATEGORIES = ("factual_claims", "scope_statements", "process_statements", "non_claims")
 FACT_STATUSES = {"supported", "partially_supported", "unverified", "contradicted"}

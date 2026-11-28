@@ -7,6 +7,9 @@ from pathlib import Path
 
 from insight_core.locators import PLACEHOLDER, find_urls, has_locator
 from insight_core.urls import is_public_http_url
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
 
 ROUTE_LABELS = {
     "01-writings": "著作与长文",

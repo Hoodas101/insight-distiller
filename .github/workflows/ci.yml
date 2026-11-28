@@ -7,7 +7,8 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # 固定 24.04：ubuntu-latest 已切到 26.04，而 setup-python 在 26.04 上还取不到 3.9
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ["3.9", "3.12"]

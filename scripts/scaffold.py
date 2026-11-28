@@ -11,6 +11,9 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from insight_core.paths import assert_no_symlink, is_safe_relative
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
 
 MARKER = ".distiller-generated.json"
 

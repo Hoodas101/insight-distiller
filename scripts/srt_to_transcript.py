@@ -7,6 +7,9 @@ import sys
 import tempfile
 from pathlib import Path
 from insight_core.paths import find_symlink_component
+from insight_core.checks import ensure_utf8_console
+
+ensure_utf8_console()
 
 def clean_srt(content: str) -> str:
     lines = content.replace('\r\n', '\n').replace('\r', '\n').split('\n')
