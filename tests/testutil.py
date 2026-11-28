@@ -12,8 +12,13 @@ if str(SCRIPTS) not in sys.path:
 
 
 def run_cli(script, *args):
-    """在仓库根目录运行一个 CLI，返回 CompletedProcess（文本模式）。"""
+    """在仓库根目录运行一个 CLI，返回 CompletedProcess（文本模式）。
+
+    显式指定 UTF-8：Windows 的默认代码页解不了子进程输出的中文与 ✓/✗，
+    会让契约测试在无关的地方失败。
+    """
     return subprocess.run(
         [sys.executable, str(SCRIPTS / script), *map(str, args)],
-        capture_output=True, text=True, cwd=ROOT, check=False,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cwd=ROOT, check=False,
     )
