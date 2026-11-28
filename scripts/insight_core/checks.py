@@ -4,7 +4,18 @@
 """
 from __future__ import annotations
 
+import sys
+
 OK, WARN, BAD = "✓", "!", "✗"
+
+
+def ensure_utf8_console() -> None:
+    """把 stdout/stderr 切到 UTF-8；Windows 的 GBK 控制台打不出 ✓ 和中文。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
 
 
 class CheckReport:

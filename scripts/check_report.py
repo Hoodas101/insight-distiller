@@ -14,18 +14,13 @@
 """
 
 import re
-import sys
 from pathlib import Path
 
-from insight_core.checks import BAD, OK, WARN, CheckReport
+from insight_core.checks import BAD, OK, WARN, CheckReport, ensure_utf8_console
 from insight_core.markdown import (has_numbered_section, numbered_section,
                                    split_appendix, table_rows)
 
-for _s in (sys.stdout, sys.stderr):
-    try:
-        _s.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+ensure_utf8_console()
 
 E_MARK = re.compile(r"E\d+")
 E_TAG = re.compile(r"\[E\d+(?:/E\d+)*\]")

@@ -18,11 +18,12 @@
 
 - `scripts/` 顶层只放 **CLI 薄壳**：解析参数、调用内核、打印结果、返回退出码。
 - `scripts/insight_core/` 放 **共用内核**：不解析参数、不依赖任何 CLI、可被任意 CLI 或测试导入。
+- `scripts/insight_core/<pkg>/` 放 **单 CLI 的私有子包**：只被同包导入，对外只暴露包入口（目前的唯一实例是 `quality/`）。
 - 依赖方向固定为 `CLI → insight_core`，禁止反向，也禁止 CLI 之间互相 import。
 
 | 内核模块 | 唯一职责 | 主要调用方 |
 | --- | --- | --- |
-| `checks.py` | ✓/!/✗ 记录、汇总、退出码、错误清单输出 | 全部 CLI |
+| `checks.py` | ✓/!/✗ 记录、汇总、退出码、错误清单输出、控制台编码 | 全部 CLI |
 | `markdown.py` | frontmatter、分节、表格、附录、中文数字节 | check_report、quality_check、promote |
 | `locators.py` | 占位符、URL 提取、可定位性判定 | quality_check、merge_research |
 | `urls.py` | 公开 http(s) 地址形状校验 | claim_ledger、locators、download_subtitles |
@@ -30,22 +31,37 @@
 | `schema.py` | 日期、字段、ID、字符串数组校验原语 | 三个清单校验器 |
 | `jsonio.py` | JSON / JSONL 读取与坏行记录 | 三个清单校验器、搜索索引 |
 | `task_scope.py` | `task-input-scope.json` 结构与范围变更链 | 任务范围 CLI、claim_ledger |
-| `claim_ledger.py` | `claims.jsonl` 结构与跨清单关联 | 台账 CLI、quality_check |
+| `claim_ledger.py` | `claims.jsonl` 结构与跨清单关联 | 台账 CLI、quality |
+
+`quality/` 子包内部（只对 `quality_check.py` 服务）：
+
+| 模块 | 唯一职责 |
+| --- | --- |
+| `context.py` | 读 SKILL.md 与 references/，给出前件、正文、二级分节 |
+| `structure.py` | frontmatter、篇幅、绝对路径、身份边界、验证记录、封存隔离、待填占位 |
+| `evidence.py` | 来源定位、主张台账结构、事实字段、调研底稿 |
+| `integrity.py` | 编号映射与重号、速查/台账数值一致、时效锚点、置信度档次 |
+| `method.py` | 方法块、判断内核、判据 |
+| `discipline.py` | 使用规则、招式、表达语境、案例库、内在张力 |
+| `boundary.py` | 边界三格、局限与调研时间、禁区/覆盖度申报 |
+| `pipeline.py` | 判定新旧骨架、固定检查顺序、汇总与退出码 |
 
 ## 三、硬约束
 
 1. **单一权威来源**：同一语义只有一处实现。日期判定在 `schema.py`，表格解析在 `markdown.py`，退出码在 `checks.py`。
-2. **两个调用方才抽模块**：少于两个真实调用方的抽象应内联，`arch_check.py` 会报错。
-3. **只依赖标准库**：技能要能在任意宿主直接运行；第三方依赖由 `arch_check.py` 拒绝。
-4. **CLI 契约稳定**：脚本名、参数、退出码（0 通过 / 1 未通过 / 2 无法执行）是对外承诺，重构不得改动。
-5. **新增脚本必须登记**：`SKILL.md` 的工具清单是调用方的唯一索引，未登记的脚本视为死实体。
-6. **删除优先**：替代实现上线后，同一批内迁移调用方并删除旧实现，不保留兼容层。
+2. **两个调用方才抽模块**：少于两个真实调用方的共享内核应内联，`arch_check.py` 会报错。
+3. **子包只对内开放**：`insight_core/<pkg>/` 是单 CLI 的分解，内部模块只能被同包导入，对外只暴露包入口；同包内每个模块都必须有调用方。共享内核（顶层模块）仍按第 2 条执行。
+4. **只依赖标准库**：技能要能在任意宿主直接运行；第三方依赖由 `arch_check.py` 拒绝。
+5. **CLI 契约稳定**：脚本名、参数、退出码（0 通过 / 1 未通过 / 2 无法执行）是对外承诺，重构不得改动。
+6. **新增脚本必须登记**：`SKILL.md` 的工具清单是调用方的唯一索引，未登记的脚本视为死实体。
+7. **删除优先**：替代实现上线后，同一批内迁移调用方并删除旧实现，不保留兼容层。
 
 ## 四、改动落点
 
 | 想改什么 | 只改这里 |
 | --- | --- |
 | 报告必须包含什么、怎么判定 | `scripts/check_report.py`（判定）+ `references/report-template.md`（格式） |
+| 运行时 Skill 目录查什么 | `scripts/insight_core/quality/<关注点>.py`（判定）+ 该模块对应的 references 手册 |
 | 授权/范围清单字段 | `scripts/insight_core/task_scope.py` 或 `validate_source_scope.py` + `references/*-schema.json` |
 | 台账字段 | `scripts/insight_core/claim_ledger.py` + `references/claim-ledger-schema.md` |
 | 报告解析规则 | `scripts/insight_core/markdown.py`（所有消费者自动跟随） |

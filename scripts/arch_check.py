@@ -19,15 +19,37 @@ LEGACY_MODULES = {"path_safety", "source_utils"}
 CORE_MIN_IMPORTERS = 2
 
 
+def _core_paths() -> list[Path]:
+    """内核全部 Python 文件，含子包。"""
+    return sorted(CORE.rglob("*.py"))
+
+
+def _module_name(path: Path) -> str:
+    """文件对应的完整模块名；`__init__.py` 归到包名。"""
+    parts = list(path.relative_to(SCRIPTS).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def _package_of(path: Path) -> str:
+    return _module_name(path) if path.name == "__init__.py" else _module_name(path).rsplit(".", 1)[0]
+
+
 def _imports(path: Path) -> list[str]:
-    """脚本导入的模块全名（相对导入只保留模块名）。"""
+    """文件导入的模块全名，相对导入解析成绝对名。"""
     tree = ast.parse(path.read_text(encoding="utf-8"))
+    package = _package_of(path).split(".")
     names: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names.extend(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
-            if node.module:
+            if node.level:
+                base = package[: len(package) - (node.level - 1)]
+                suffix = f".{node.module}" if node.module else ""
+                names.append(".".join(base) + suffix)
+            elif node.module:
                 names.append(node.module)
     return names
 
@@ -59,37 +81,57 @@ def _check_imports(errors: list[str]) -> None:
                 errors.append(f"{path.name}: 引用了已删除的旧模块 {name}")
             if name != "insight_core" and name not in cli_names and _is_third_party(name):
                 errors.append(f"{path.name}: 引入第三方依赖 {name}（技能只允许标准库）")
-    for path in sorted(CORE.glob("*.py")):
+    for path in _core_paths():
         for full in _imports(path):
             name = full.split(".")[0]
             if name and name != "insight_core" and (name in cli_names or name in LEGACY_MODULES):
-                errors.append(f"insight_core/{path.name}: 内核不得反向依赖 CLI（发现 {name}）")
+                errors.append(f"{_short(path)}: 内核不得反向依赖 CLI（发现 {name}）")
+            if name != "insight_core" and _is_third_party(name):
+                errors.append(f"{_short(path)}: 引入第三方依赖 {name}（技能只允许标准库）")
+
+
+def _short(path: Path) -> str:
+    return path.relative_to(SCRIPTS).as_posix()
 
 
 def _check_core_reuse(errors: list[str]) -> None:
-    importers: dict[str, int] = {}
-    core_modules = {p.stem for p in CORE.glob("*.py") if p.name != "__init__.py"}
-    files = list(SCRIPTS.glob("*.py")) + [p for p in CORE.glob("*.py") if p.name != "__init__.py"]
-    for path in files:
+    """顶层内核模块要 ≥2 个调用方；子包内部模块至少有一个同包调用方且不对外暴露。"""
+    core_paths = _core_paths()
+    top_level = {p.stem for p in core_paths if p.parent == CORE and p.name != "__init__.py"}
+    importers: dict[str, set[Path]] = {}
+    for path in list(SCRIPTS.glob("*.py")) + core_paths:
         for full in set(_imports(path)):
             if full.startswith("insight_core."):
-                target = full.split(".")[1]
-            elif path.parent == CORE and full in core_modules:
+                target = full
+            elif path.parent == CORE and full in top_level:
                 target = full
             else:
                 continue
-            if target == path.stem:
+            if target == _module_name(path):
                 continue
-            importers[target] = importers.get(target, 0) + 1
-    for path in sorted(CORE.glob("*.py")):
-        module = path.stem
-        if module == "__init__":
+            importers.setdefault(target, set()).add(path)
+
+    for path in core_paths:
+        if path.name == "__init__.py":
             continue
-        if importers.get(module, 0) < CORE_MIN_IMPORTERS:
+        callers = importers.get(_module_name(path), set())
+        if path.parent == CORE:
+            if len(callers) < CORE_MIN_IMPORTERS:
+                errors.append(
+                    f"{_short(path)}: 只有 {len(callers)} 个调用方，"
+                    f"少于 {CORE_MIN_IMPORTERS} 个就应内联而不是抽成模块"
+                )
+            continue
+        package_dir = path.parent
+        inside = {p for p in callers if package_dir in p.parents}
+        outside = callers - inside
+        if outside:
             errors.append(
-                f"insight_core/{path.name}: 只有 {importers.get(module, 0)} 个调用方，"
-                f"少于 {CORE_MIN_IMPORTERS} 个就应内联而不是抽成模块"
+                f"{_short(path)}: 子包内部模块只能被同包导入，对外只暴露包入口"
+                f"（发现 {', '.join(sorted(_short(p) for p in outside))}）"
             )
+        if not inside:
+            errors.append(f"{_short(path)}: 没有同包调用方，疑似死实体")
 
 
 def _check_cli_contract(errors: list[str]) -> None:
@@ -151,8 +193,10 @@ def main(argv=None) -> int:
             print("  - " + error)
         return 1
     if not args.quiet:
+        modules = [p for p in _core_paths() if p.name != "__init__.py"]
+        packages = {p.parent for p in modules if p.parent != CORE}
         print(f"✓ 架构约束全部通过（{len(list(SCRIPTS.glob('*.py')))} 个 CLI、"
-              f"{len(list(CORE.glob('*.py'))) - 1} 个内核模块）。")
+              f"{len(modules)} 个内核模块、其中 {len(packages)} 个子包）。")
     return 0
 
 
