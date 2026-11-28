@@ -4,7 +4,7 @@ description: |
   知微（Insight Distiller）从用户获准材料中蒸馏人物或组织的经历、判断、方法、价值取舍与适用边界，并将洞察用于现实问题。触发：人物/组织分析与蒸馏、指定本地资料的模式提炼、"怎么像他一样思考做事"类请求。默认交付独立蒸馏报告；深度研究与运行时 Skill 仅在明确要求时生成。非公众人物须本人同意，组织资料须组织授权；非公开材料/账号活动/外部处理须逐项确认范围。不用于普通摘要、心理诊断、冒充或仿写独特声音。
   Insight Distiller (知微) distills experiences, judgments, methods, value trade-offs, and limits from authorized materials about people or organizations, then applies insights to real-world questions. Triggers: person/org analysis and distillation, pattern extraction from designated local materials, "how to think/act like them" requests. Default: standalone distillation report; deep research and runtime Skills only on request. Non-public people need consent; organizations need approval; non-public materials/account activity/external processing need per-task scope confirmation. Not for ordinary summaries, psychological diagnosis, impersonation, or voice imitation.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   display_name: "知微 · Insight Distiller"
   subtitle: "人物与组织洞察蒸馏 / Human & organizational insight distillation"
   category: "content-creation"
@@ -203,6 +203,7 @@ metadata:
 - `validate_eval_run.py <run-manifest.json> [--output <new-report.json>]`：审计评测任务上下文清单、计划调用状态、严格布尔型单次调用保证及评分者可见条件泄漏；输出路径须为新路径，拒绝覆盖和符号链接。
 - `validate_quote_evidence.py <answer.txt> <source-check.json> [--output <new-report.json>]`：按 Unicode 码点核对答卷精确引句，并阻止不合格事实主张进入来源状态汇总；输出路径须为新路径，拒绝覆盖和符号链接。
 - `search_distillation_index.py <distilled-skill-dir> <query> [--kind all|heuristic|case]`：校验并字面搜索启发式/案例索引；匹配仅供回查，不作语义推荐。
+- `arch_check.py`：维护本 skill 自身时运行，检查脚本导入边界、内核复用、CLI 契约与文档引用；不参与报告交付判定。
 - 仅经授权且确有必要时使用 `download_subtitles.py` / `srt_to_transcript.py`；不绕过访问控制、不自动安装依赖、不覆盖既有文件。
 
 ## 不可逾越的底线

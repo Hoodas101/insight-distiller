@@ -98,6 +98,15 @@ A：不能。知微刻意不做这件事。
 **Q：报告里的"基线与增量账本"是什么？**
 A：一张表，回答"这份报告比你原本知道的多了什么"。
 
+## 维护本项目
+
+```bash
+make verify    # 架构检查 + 测试 + 示例报告机检
+make install   # 安装到 ~/.cc-switch/skills/insight-distiller
+```
+
+工程约束与模块边界见 [docs/architecture.md](docs/architecture.md)，未完成事项见 [docs/task-pool.md](docs/task-pool.md)。
+
 ## License
 
 MIT，见 [LICENSE](LICENSE)。

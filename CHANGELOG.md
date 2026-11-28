@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.1 — 2026-11-28
+
+架构治理版本，对外行为不变：全部脚本的参数、输出契约与退出码保持原样。
+
+### 架构
+- 新增 `scripts/insight_core/` 共用内核（9 个模块）：结果模型、Markdown 解析、定位符、URL、路径、日期与字段校验、JSON 读取、任务范围、主张台账。
+- 删除 `path_safety.py`、`source_utils.py`，能力迁入内核；不留兼容壳。
+- 解除 `validate_claim_ledger → validate_task_input_scope`、`quality_check → validate_claim_ledger` 两处 CLI 互相依赖。
+
+### 防回归
+- `scripts/arch_check.py`：导入边界、内核复用下限、CLI 契约、文档链接与脚本登记。
+- `tests/`：33 项单元与契约测试；`make verify` 一次跑完。
+- GitHub Actions：Python 3.9 / 3.12 双版本，架构检查 + 测试 + 示例报告 strict 机检。
+
+### 文档
+- `docs/architecture.md`（工程约束权威来源）、`docs/adr/`（3 份决策记录）、`docs/task-pool.md`（未完成事项）。
+
 ## 0.1.0 — 2026-11-20
 
 首个 GitHub 公开版本。
