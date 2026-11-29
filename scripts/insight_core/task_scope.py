@@ -9,6 +9,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from .jsonio import read_jsonl
 from .schema import check_fields, is_iso_date, string_array, unique_ids
 
 SOURCE_ID = re.compile(r"^SRC\d{3,}$")
@@ -440,38 +441,23 @@ def validate_manifest(data):
         sid = item.get("source_id")
         if sid not in allowlist and sid not in ever_removed:
             errors.append(f"processing_log item {wid} refers to a source outside current_allowlist without a recorded scope-change history")
-
-    if changes:
-        # A manifest with a change log must keep the recorded chain and current allowlist aligned.
-        last = changes[-1]
-        if isinstance(last, dict):
-            final_ids = set(last.get("new_allowlist", [])) if isinstance(last.get("new_allowlist"), list) else set()
-            if final_ids != allowlist:
-                errors.append("latest scope change must match current_allowlist")
     return errors, allowlist
 
 
 def validate_claim_links(claims_path, current_allowlist):
     errors = []
-    try:
-        lines = Path(claims_path).read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError) as exc:
-        return [f"claims: cannot read UTF-8 JSONL ({type(exc).__name__})"]
-    count = 0
-    for lineno, line in enumerate(lines, 1):
-        if not line.strip():
-            continue
-        count += 1
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            errors.append(f"claims line {lineno}: invalid JSON")
-            continue
+    rows = read_jsonl(claims_path, "claims line", errors)
+    if rows is None:
+        return errors
+    if not rows and not errors:
+        errors.append("claims ledger is empty")
+    for lineno, row in rows:
         prefix = f"claims line {lineno}"
-        if not isinstance(row, dict) or not isinstance(row.get("sources"), list) or not row["sources"]:
+        sources = row.get("sources")
+        if not isinstance(sources, list) or not sources:
             errors.append(prefix + ": sources must be a non-empty array for task-scope checking")
             continue
-        for index, source in enumerate(row["sources"], 1):
+        for index, source in enumerate(sources, 1):
             p = f"{prefix} source {index}"
             if not isinstance(source, dict):
                 errors.append(p + " must be an object")
@@ -481,8 +467,6 @@ def validate_claim_links(claims_path, current_allowlist):
                 errors.append(p + " requires task_source_id matching SRC followed by at least 3 digits")
             elif sid not in current_allowlist:
                 errors.append(p + f" task_source_id {sid} is revoked or absent from the current allowlist")
-    if count == 0:
-        errors.append("claims ledger is empty")
     return errors
 
 

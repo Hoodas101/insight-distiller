@@ -87,6 +87,53 @@ class ScopeContractTest(unittest.TestCase):
         self.assertIn("private source requires scope_id", result.stdout)
 
 
+class TaskScopeChainTest(unittest.TestCase):
+    """范围变更链：同一条允许清单一致性规则只应报一次错（G-02）。"""
+
+    SOURCE = {
+        "source_id": "SRC001", "source_type": "public_web", "label": "a",
+        "current_status": "allowlisted", "authorized_operations": ["read"], "media": None,
+        "external_processing": {
+            "approval_status": "not_required", "service": None, "purpose": None,
+            "data_categories": [], "retention_status": "not_used", "retention_disclosure": None,
+            "unknown_retention_accepted": False, "consent_recorded_on": None, "actual_submissions": [],
+        },
+    }
+
+    def _manifest(self, change_new, current=None):
+        second = json.loads(json.dumps(self.SOURCE))
+        second["source_id"] = "SRC002"
+        return {
+            "schema_version": "1.0", "task_id": "TASK-dup-001",
+            "current_allowlist": current or ["SRC001"],
+            "sources": [json.loads(json.dumps(self.SOURCE)), second],
+            "processing_log": [],
+            "scope_changes": [{
+                "change_id": "CHG001", "changed_on": "2026-01-01", "change_type": "expanded",
+                "previous_allowlist": [], "new_allowlist": change_new,
+                "inventory_complete": True, "affected_work_item_ids": [],
+                "local_cleanup_status": "not_applicable", "evidence_invalidation_status": "complete",
+                "resume_status": "paused", "resume_allowlist": None, "unresolved_limits": [],
+            }],
+        }
+
+    def test_allowlist_mismatch_is_reported_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scope.json"
+            path.write_text(json.dumps(self._manifest(["SRC002"]), ensure_ascii=False), encoding="utf-8")
+            result = run_cli("validate_task_input_scope.py", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.count("latest scope change"), 1, result.stdout)
+
+    def test_matching_allowlist_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scope.json"
+            both = ["SRC001", "SRC002"]
+            path.write_text(json.dumps(self._manifest(both, both), ensure_ascii=False), encoding="utf-8")
+            result = run_cli("validate_task_input_scope.py", path)
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+
 class ClaimLedgerTest(unittest.TestCase):
     def test_claim_fixture_is_valid(self):
         result = run_cli("validate_claim_ledger.py", FIXTURES / "claims.jsonl")
