@@ -2,7 +2,7 @@
 
 ## 0.1.3 — 2026-11-29
 
-缺陷修复与测试补足。**交付判定不变**：示例报告 strict 仍 10/10，机检规则的通过/阻断边界未改。
+缺陷修复与测试补足。**交付报告机检（`check_report`）与 Skill 机检（`quality_check`）的判定未改**：示例报告 strict 仍 10/10。`validate_source_scope --claims` 是唯一判定会变的地方——它此前对任何输入都崩，现在合法输入通过、非法输入报错。
 
 ### 修复
 - `validate_source_scope.py --claims` 此前**必崩**：函数用了 `Path` 与 `json` 却都没导入，任何带 `--claims` 的调用都抛 `NameError`，退出码 1 与"校验不通过"无法区分。改用 `read_jsonl`，删掉 13 行手写 JSONL 解析。
@@ -11,7 +11,7 @@
 - `parse_timecode` 去掉重复表达式。**保留**对 `ValueError` 的捕获：小时字段位数不限，超过 `sys.int_info.default_max_str_digits`（默认 4300）时 `int()` 会抛 `ValueError`，不接住就会变成"退出码 1 + 空 stdout + traceback"，与本版要修的另两处同型。
 
 ### 架构
-- 表格解析部分归一：`check_report` 的附录扫描不再自己 `split("|")`，改用 `markdown.table_rows`；示例报告与合成报告的新旧输出逐字节一致。
+- 表格解析部分归一：`check_report` 的附录扫描不再自己 `split("|")`，改用 `markdown.table_rows`。等价性有构造性依据——`table_rows` 只丢弃"整行仅含 ` -:|`"的行，而 `E_MARK` 需要数字，被丢的行不可能承载 E 号；另有一次性对照探针（含分隔行、空行、无 E 码行的合成报告）新旧输出相同。示例报告 `--strict` 输出逐字节一致。
 - `quality/boundary` 的边界三格**没有**归一。试过一版后回退：它用"行数 ≥ 4"探测表格，而 `table_rows` 会连少一个尾竖线的分隔行一起丢掉，2 行数据表会被判成"不是表格"进而放行（假 OK）。已在该函数写明原因，并用一项夹具测试钉住这个形态。
 - `validate_source_scope` / `task_scope` 的 JSONL 解析全部走 `jsonio.read_jsonl`，与"唯一实现"的声明一致。
 

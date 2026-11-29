@@ -134,10 +134,16 @@ class TimecodeTest(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertIsNone(parse_timecode(value))
 
-    def test_absurdly_long_hour_field_is_rejected_not_raised(self):
+    def test_absurdly_long_hour_field_does_not_raise(self):
         # int() 对超过 sys.int_info.default_max_str_digits（默认 4300）的数字串抛 ValueError。
-        # 小时字段位数不限，必须按"格式不合法"处理；否则 CLI 会出现"退出码 1 + 空 stdout + traceback"。
-        self.assertIsNone(parse_timecode("9" * 5000 + ":00:00"))
+        # 小时字段位数不限，这个异常不能冒到 CLI（否则是"退出码 1 + 空 stdout + traceback"）。
+        # 不断言必须返回 None：该上限可被 PYTHONINTMAXSTRDIGITS 调高或关闭，
+        # 那种环境下解析出一个巨大的 Decimal 也是安全结果。
+        try:
+            result = parse_timecode("9" * 5000 + ":00:00")
+        except ValueError as exc:  # pragma: no cover - 只有回归时才会走到
+            self.fail(f"超长数字串不应把 ValueError 冒给调用方：{exc}")
+        self.assertTrue(result is None or isinstance(result, Decimal), result)
 
 
 if __name__ == "__main__":

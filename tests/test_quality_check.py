@@ -281,8 +281,10 @@ class BoundaryTest(Base):
             "| 熟悉 | 证据充分 | 注意局限 |\n"
             "| 推断 | 只能推断 | 注意局限 |\n",
         )
-        _, rows = self.check()
+        _, rows, out = qf.run_quality_full(self.root)
         self.assert_mark(rows, "边界三格", "✗")
+        # 必须走到「回应方式不是动作」这条判定，而不是被「缺：资料空白」之类的关键词检查短路
+        self.assertIn("回应方式不是动作", out)
 
     def test_missing_usage_ban_warns(self):
         qf.replace(self.root, "SKILL.md", "使用禁区：不做心理诊断，不代替本人表态。", "")
