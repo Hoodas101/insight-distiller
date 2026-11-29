@@ -266,6 +266,26 @@ class BoundaryTest(Base):
         _, rows = self.check()
         self.assert_mark(rows, "边界三格", "✗")
 
+    def test_malformed_separator_row_still_checked(self):
+        # 分隔行少一个尾竖线时，这张表仍应被当作表格检查。
+        # 若改用 markdown.table_rows（按"整行只含 -:|"过滤，会连这种行一起丢掉），
+        # 只剩 header + 2 行数据，会被判成"不是表格"而放行——即假 OK。
+        qf.replace(
+            self.root, "SKILL.md",
+            "| 话题 | 证据情况 | 回应方式 |\n| --- | --- | --- |\n"
+            "| 熟悉的专业领域 | 证据充分 | 直接答，引 C01 |\n"
+            "| 相邻领域 | 只能推断 | 答并说明是推断 |\n"
+            "| 私人生活 | 资料空白 | 说不谈，不硬答 |\n",
+            "熟悉的专业领域与只能推断的情形，以及资料空白，见下表说明。\n\n"
+            "| 话题 | 证据情况 | 回应方式 |\n| --- | ---\n"
+            "| 熟悉 | 证据充分 | 注意局限 |\n"
+            "| 推断 | 只能推断 | 注意局限 |\n",
+        )
+        _, rows, out = qf.run_quality_full(self.root)
+        self.assert_mark(rows, "边界三格", "✗")
+        # 必须走到「回应方式不是动作」这条判定，而不是被「缺：资料空白」之类的关键词检查短路
+        self.assertIn("回应方式不是动作", out)
+
     def test_missing_usage_ban_warns(self):
         qf.replace(self.root, "SKILL.md", "使用禁区：不做心理诊断，不代替本人表态。", "")
         _, rows = self.check()

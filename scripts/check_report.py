@@ -205,12 +205,7 @@ def check_conclusion_evidence(rep, body, appendix):
         return
     # 附录表中按 E 号收集限制列文本
     low = []
-    for line in appendix.split("\n"):
-        if not line.strip().startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if not cells:
-            continue
+    for cells in table_rows(appendix):
         em = E_MARK.search(cells[0])
         if not em or em.group(0) not in concl_e:
             continue

@@ -56,6 +56,122 @@ class ScopeContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("subject_type", result.stdout)
 
+    def _scope_with_claims(self, tmp, claims):
+        data = json.loads((FIXTURES / "source-scope.json").read_text(encoding="utf-8"))
+        manifest = Path(tmp) / "source-scope.json"
+        manifest.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        claims_path = Path(tmp) / "claims.jsonl"
+        claims_path.write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in claims), encoding="utf-8"
+        )
+        return manifest, claims_path
+
+    def test_source_scope_claims_accepts_public_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, claims = self._scope_with_claims(
+                tmp, [{"claim_id": "C1", "sources": [{"scope_class": "public"}],
+                       "task_source_id": "SRC001"}],
+            )
+            result = run_cli("validate_source_scope.py", manifest, "--claims", claims)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_source_scope_claims_reports_private_source_without_scope_id(self):
+        # 回归：该分支曾因 Path/json 未导入直接抛 NameError，退出码 1 与“校验不通过”无法区分。
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, claims = self._scope_with_claims(
+                tmp, [{"claim_id": "C2", "sources": [{"scope_class": "self_private"}]}],
+            )
+            result = run_cli("validate_source_scope.py", manifest, "--claims", claims)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("private source requires scope_id", result.stdout)
+
+
+class TaskScopeChainTest(unittest.TestCase):
+    """范围变更链：同一条允许清单一致性规则只应报一次错（G-02）。"""
+
+    SOURCE = {
+        "source_id": "SRC001", "source_type": "public_web", "label": "a",
+        "current_status": "allowlisted", "authorized_operations": ["read"], "media": None,
+        "external_processing": {
+            "approval_status": "not_required", "service": None, "purpose": None,
+            "data_categories": [], "retention_status": "not_used", "retention_disclosure": None,
+            "unknown_retention_accepted": False, "consent_recorded_on": None, "actual_submissions": [],
+        },
+    }
+
+    def _manifest(self, change_new, current=None):
+        second = json.loads(json.dumps(self.SOURCE))
+        second["source_id"] = "SRC002"
+        return {
+            "schema_version": "1.0", "task_id": "TASK-dup-001",
+            "current_allowlist": current or ["SRC001"],
+            "sources": [json.loads(json.dumps(self.SOURCE)), second],
+            "processing_log": [],
+            "scope_changes": [{
+                "change_id": "CHG001", "changed_on": "2026-01-01", "change_type": "expanded",
+                "previous_allowlist": [], "new_allowlist": change_new,
+                "inventory_complete": True, "affected_work_item_ids": [],
+                "local_cleanup_status": "not_applicable", "evidence_invalidation_status": "complete",
+                "resume_status": "paused", "resume_allowlist": None, "unresolved_limits": [],
+            }],
+        }
+
+    def test_allowlist_mismatch_is_reported_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scope.json"
+            path.write_text(json.dumps(self._manifest(["SRC002"]), ensure_ascii=False), encoding="utf-8")
+            result = run_cli("validate_task_input_scope.py", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.count("latest scope change"), 1, result.stdout)
+
+    def test_matching_allowlist_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scope.json"
+            both = ["SRC001", "SRC002"]
+            path.write_text(json.dumps(self._manifest(both, both), ensure_ascii=False), encoding="utf-8")
+            result = run_cli("validate_task_input_scope.py", path)
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+
+class EvalRunContractTest(unittest.TestCase):
+    """评测清单：非法类型要退化为可读错误，不能抛栈（G-03）。"""
+
+    def _run(self, tmp, **extra):
+        data = {
+            "planned_call_ids": ["c1"],
+            "calls": [{
+                "logical_call_id": "c1", "submitted": True, "returned": True, "attempt_count": 1,
+                "single_attempt_guaranteed": True, "schema_valid": True, "semantic_valid": True,
+                "raw_output_present": True,
+            }],
+            "single_attempt_guaranteed": True,
+        }
+        data.update(extra)
+        path = Path(tmp) / "run.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return run_cli("validate_eval_run.py", path)
+
+    def test_valid_run_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run(tmp)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_non_array_context_manifests_reports_instead_of_crashing(self):
+        # 回归：类型检查曾晚于迭代，`context_manifests: 5` 直接抛 TypeError。
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run(tmp, context_manifests=5)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("context_manifests must be an array", result.stdout)
+
+    def test_answers_non_object_is_ignored(self):
+        # answers 不是对象时按"没有答案"处理：不参与逐题比对，也不阻断审计。
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run(tmp, answers=[1, 2])
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 class ClaimLedgerTest(unittest.TestCase):
     def test_claim_fixture_is_valid(self):

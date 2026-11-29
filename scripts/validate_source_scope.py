@@ -11,7 +11,7 @@ import sys
 from insight_core.checks import ensure_utf8_console, print_failures
 
 ensure_utf8_console()
-from insight_core.jsonio import load_json
+from insight_core.jsonio import load_json, read_jsonl
 from insight_core.schema import is_iso_date, require_fields
 
 SCOPE_ID = re.compile(r"^SCP\d{3,}$")
@@ -214,19 +214,14 @@ def validate_manifest(data):
 
 def validate_claim_links(claims_path, scope_ids):
     errors = []
-    try:
-        lines = Path(claims_path).read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError) as exc:
-        return [f"claims: cannot read UTF-8 JSONL ({type(exc).__name__})"]
-    for lineno, line in enumerate(lines, 1):
-        if not line.strip():
+    rows = read_jsonl(claims_path, "claims", errors)
+    if rows is None:
+        return errors
+    for lineno, row in rows:
+        sources = row.get("sources")
+        if not isinstance(sources, list):
             continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            errors.append(f"claims line {lineno}: invalid JSON")
-            continue
-        for idx, src in enumerate(row.get("sources", []) if isinstance(row, dict) else [], 1):
+        for idx, src in enumerate(sources, 1):
             if not isinstance(src, dict):
                 continue
             scope_class = src.get("scope_class")

@@ -207,13 +207,17 @@ def audit_run(data):
     calls = audit_call_plan(data.get("planned_call_ids"), data.get("calls"), data.get("single_attempt_guaranteed"))
     errors = list(calls.get("errors", []))
     contexts = []
-    for manifest in data.get("context_manifests", []):
-        context = validate_task_context(manifest, (data.get("answers") or {}).get(manifest.get("task_id")) if isinstance(manifest, dict) and isinstance(data.get("answers"), dict) else None)
+    manifests = data.get("context_manifests", [])
+    if not isinstance(manifests, list):
+        errors.append("context_manifests must be an array")
+        manifests = []
+    answers = data.get("answers") if isinstance(data.get("answers"), dict) else {}
+    for manifest in manifests:
+        answer = answers.get(manifest.get("task_id")) if isinstance(manifest, dict) else None
+        context = validate_task_context(manifest, answer)
         contexts.append(context)
         if context["status"] != "PASS":
             errors.extend(f"context {context.get('task_id')}: {e}" for e in context["errors"])
-    if "context_manifests" in data and not isinstance(data["context_manifests"], list):
-        errors.append("context_manifests must be an array")
 
     blind = None
     if "blind_review" in data:

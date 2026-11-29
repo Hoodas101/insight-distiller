@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.3 — 2026-11-29
+
+缺陷修复与测试补足。**交付报告机检（`check_report`）与 Skill 机检（`quality_check`）的判定未改**：示例报告 strict 仍 10/10。`validate_source_scope --claims` 是唯一判定会变的地方——它此前对任何输入都崩，现在合法输入通过、非法输入报错。
+
+### 修复
+- `validate_source_scope.py --claims` 此前**必崩**：函数用了 `Path` 与 `json` 却都没导入，任何带 `--claims` 的调用都抛 `NameError`，退出码 1 与"校验不通过"无法区分。改用 `read_jsonl`，删掉 13 行手写 JSONL 解析。
+- `validate_eval_run.py` 类型检查晚于迭代：`context_manifests` 不是数组时抛 `TypeError`，现在退化为一条可读错误。`answers` 改为统一取 dict 视图，**语义不变**（原实现靠三元条件里的 `isinstance` 短路，本来就不会崩）。
+- `insight_core/task_scope.py`：最后一条变更与 `current_allowlist` 不一致被判定两次、输出两条不同措辞；删除循环后的重复判定。原被删的那段在 `new_allowlist` 含 dict 列表时会抛 `TypeError`，一并消失。
+- `parse_timecode` 去掉重复表达式。**保留**对 `ValueError` 的捕获：小时字段位数不限，超过 `sys.int_info.default_max_str_digits`（默认 4300）时 `int()` 会抛 `ValueError`，不接住就会变成"退出码 1 + 空 stdout + traceback"，与本版要修的另两处同型。
+
+### 架构
+- 表格解析部分归一：`check_report` 的附录扫描不再自己 `split("|")`，改用 `markdown.table_rows`。等价性有构造性依据——`table_rows` 只丢弃"整行仅含 ` -:|`"的行，而 `E_MARK` 需要数字，被丢的行不可能承载 E 号；另有一次性对照探针（含分隔行、空行、无 E 码行的合成报告）新旧输出相同。示例报告 `--strict` 输出逐字节一致。
+- `quality/boundary` 的边界三格**没有**归一。试过一版后回退：它用"行数 ≥ 4"探测表格，而 `table_rows` 会连少一个尾竖线的分隔行一起丢掉，2 行数据表会被判成"不是表格"进而放行（假 OK）。已在该函数写明原因，并用一项夹具测试钉住这个形态。
+- `validate_source_scope` / `task_scope` 的 JSONL 解析全部走 `jsonio.read_jsonl`，与"唯一实现"的声明一致。
+
+### 测试
+- 新增 `tests/test_cli_guards.py`（10 项）：字幕清洗与拒绝覆盖、引文精确区间、下载前的拒绝路径。
+- 新增契约测试 7 项：`--claims` 两条路径、范围链单次报错、评测清单类型边界 3 项；`check_report` 附录表格边界 1 项。
+- 新增边界与时间码 4 项：畸形分隔行仍按表格检查、普通/非法时间码、超长小时字段不抛异常。
+- 测试总数 113 → 135。
+
+### 文档
+- `architecture.md` 硬约束 5 补记 `download_subtitles.py` 的退出码 `3`（目标已存在、拒绝覆盖）：改代码属于对外行为变更，按"外部契约优先"记为既有约定。
+
 ## 0.1.2 — 2026-11-28
 
 维护性与可移植性版本。**交付行为不变**：报告机检与 Skill 机检的判定、输出文案、退出码与 0.1.1 逐字节一致（已用同一夹具比对当前格式与 `--legacy` 两条路径）。
