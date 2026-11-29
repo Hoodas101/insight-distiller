@@ -131,6 +131,7 @@ class SubtitleDownloadGuardTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             result = run_cli("download_subtitles.py", "file:///tmp/a.mp4", tmp)
         self.assertEqual(result.returncode, 2)
+        self.assertIn("仅接受公开 YouTube", result.stderr)
 
 
 if __name__ == "__main__":

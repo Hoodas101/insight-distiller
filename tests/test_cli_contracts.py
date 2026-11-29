@@ -165,7 +165,8 @@ class EvalRunContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("context_manifests must be an array", result.stdout)
 
-    def test_answers_must_be_object_not_crash(self):
+    def test_answers_non_object_is_ignored(self):
+        # answers 不是对象时按"没有答案"处理：不参与逐题比对，也不阻断审计。
         with tempfile.TemporaryDirectory() as tmp:
             result = self._run(tmp, answers=[1, 2])
         self.assertNotIn("Traceback", result.stderr)

@@ -33,7 +33,12 @@ def parse_timecode(value):
     if not match:
         return None
     hours, minutes, seconds, fraction = match.groups()
-    whole = int(hours) * 3600 + int(minutes) * 60 + int(seconds)
+    try:
+        whole = int(hours) * 3600 + int(minutes) * 60 + int(seconds)
+    except ValueError:
+        # 小时字段位数不限，超过 sys.int_info.default_max_str_digits（默认 4300）
+        # 时 int() 会抛 ValueError；按"格式不合法"处理，不让它冒到 CLI。
+        return None
     return Decimal(whole) + Decimal("0." + fraction) if fraction else Decimal(whole)
 
 

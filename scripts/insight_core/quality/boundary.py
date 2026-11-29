@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 
 from insight_core.checks import BAD, OK, WARN
-from insight_core.markdown import find_section, table_rows
+from insight_core.markdown import find_section
 from insight_core.quality.context import Doc
 
 
@@ -21,13 +21,20 @@ def boundary_actions(text: str) -> list[str] | None:
 
     边界写成免责声明就没有用：第三列必须是运行时能照做的动作
     （直接答 / 答并说明是推断 / 说不谈、不硬答）。只写「注意局限」不算。
+
+    这里不用 markdown.table_rows：它按"整行只含 -:| 就丢掉"的规则过滤，
+    连少一个尾竖线的分隔行（`| --- | --- |`）也丢掉，会让"行数 ≥ 4 才算表格"
+    的判据失效，把 2 行数据表当成"不是表格"而放行。本函数要的是句法层面的
+    表格探测，不是内容层面的行提取。
     """
-    rows = table_rows(text)
+    rows = [l for l in text.split("\n")
+            if l.strip().startswith("|") and not re.match(r"^\s*\|[\s:|-]+\|\s*$", l)]
     if len(rows) < 4:
         return None                     # 不是表格，交给关键词检查
     act = re.compile(r"答|回应|说明|照实|不硬答|推断|引案例|不编|标|查|讲")
     bad = []
-    for cells in rows[1:]:
+    for line in rows[1:]:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) < 3:
             continue
         if cells[0] in ("", "话题"):

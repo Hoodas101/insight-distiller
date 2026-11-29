@@ -20,6 +20,7 @@
 | 4 | 升级 CI 的 action 版本（checkout@v4 / setup-python@v5 → v7） | 目前只有 Node 20 弃用警告，强制以 Node 24 运行仍绿；等某个批次顺带升级，避免为消警告单独改 CI |
 | 5 | `srt_to_transcript.py` 接入 `paths.write_text_new` | 它自带一套"符号链接检查 + 临时文件 + hard link"，与 `paths.py` 重复。卡在 `--force` 要"原子替换"而 `write_text_new` 只做"不覆盖"：要么给内核加替换变体（增实体），要么在 force 分支保留 `os.replace`。等真正要改这个脚本时一并定 |
 | 6 | `download_subtitles.py` 的真实下载分支测试 | 需要 yt-dlp 与网络，当前只覆盖拒绝路径。触发：该分支出现真实故障，或要改下载策略 |
+| 7 | 空 `claims.jsonl` 在两个 CLI 里判定不同：`validate_task_input_scope` 报「claims ledger is empty」，`validate_source_scope --claims` 静默通过 | 改前就存在。统一要动对外行为（多一条错误），且 `--claims` 是可选交叉校验，空文件算不算错属产品判断。触发：有人依赖 `--claims` 的空文件行为，或两条路径的结论打架被实际踩到 |
 
 ## 已完成
 
@@ -28,9 +29,9 @@
 | `validate_source_scope.py --claims` 崩溃 | `Path`/`json` 未导入，必抛 `NameError`；改用 `read_jsonl`，新增 2 项契约测试，探针确认旧实现下变红（0.1.3） |
 | `validate_eval_run.py` 类型检查顺序 | `context_manifests` 非数组时抛 `TypeError`；检查提到迭代之前，新增 3 项契约测试（0.1.3） |
 | `task_scope.py` 重复判定 | 允许清单不一致报两次错；删掉后置重复块，新增 2 项契约测试（0.1.3） |
-| 表格解析归一 | `check_report` 附录扫描与 `quality/boundary` 改用 `markdown.table_rows`；9 组边界表格对照全等，输出逐字节一致（0.1.3） |
+| 表格解析部分归一 | `check_report` 附录扫描改用 `markdown.table_rows`，新旧输出逐字节一致；`quality/boundary` 试过后回退——它靠行数探测表格，`table_rows` 会丢掉畸形分隔行，导致 2 行数据表被放行（假 OK）。已加测试钉住该形态（0.1.3） |
 | 四个零测试 CLI 的特征测试 | 新增 `tests/test_cli_guards.py` 10 项；真实下载分支见暂缓 6（0.1.3） |
-| `parse_timecode` 清理 | 去掉重复表达式与死分支；14 个用例新旧全等（0.1.3） |
+| `parse_timecode` 清理 | 去掉重复表达式；保留对超长数字串的 `ValueError` 捕获（`int()` 4300 位上限），并加 3 项测试（0.1.3） |
 | `download_subtitles` 退出码 3 | 记为文档既有约定，不改代码（`architecture.md` 硬约束 5） |
 | 拆分 `quality_check.py`（786 行 → CLI 33 行 + `insight_core/quality/` 8 个模块） | 拆分前后对同一夹具输出逐字节一致（当前格式与 `--legacy`），63 项特征测试全绿；`arch_check.py` 增加子包规则。见 ADR 0004 |
 | 补 `check_report` 边界用例 | `tests/test_check_report.py` 7 项：空报告、英文报告、超长锚点链、锚点后接文字、锚点独占一行、表格行内锚点、`--strict` 语义 |
@@ -42,5 +43,5 @@
 
 ## 现状规模
 
-- 脚本 15 个 CLI + 17 个内核模块（含 `quality/` 子包 8 个）；测试 131 项。
-- `make verify`：架构 0 违规 + 131 项测试 + 示例报告 strict 10/10。
+- 脚本 15 个 CLI + 17 个内核模块（含 `quality/` 子包 8 个）；测试 135 项。
+- `make verify`：架构 0 违规 + 135 项测试 + 示例报告 strict 10/10。

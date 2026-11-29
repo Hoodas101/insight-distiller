@@ -6,18 +6,20 @@
 
 ### 修复
 - `validate_source_scope.py --claims` 此前**必崩**：函数用了 `Path` 与 `json` 却都没导入，任何带 `--claims` 的调用都抛 `NameError`，退出码 1 与"校验不通过"无法区分。改用 `read_jsonl`，删掉 13 行手写 JSONL 解析。
-- `validate_eval_run.py` 类型检查晚于迭代：`context_manifests` 不是数组时抛 `TypeError`，现在退化为一条可读错误；`answers` 取非对象不再崩溃。
-- `insight_core/task_scope.py`：最后一条变更与 `current_allowlist` 不一致被判定两次、输出两条不同措辞；删除循环后的重复判定。
-- `parse_timecode` 去掉重复表达式与捕不到任何异常的 `except`；14 个用例新旧结果全等。
+- `validate_eval_run.py` 类型检查晚于迭代：`context_manifests` 不是数组时抛 `TypeError`，现在退化为一条可读错误。`answers` 改为统一取 dict 视图，**语义不变**（原实现靠三元条件里的 `isinstance` 短路，本来就不会崩）。
+- `insight_core/task_scope.py`：最后一条变更与 `current_allowlist` 不一致被判定两次、输出两条不同措辞；删除循环后的重复判定。原被删的那段在 `new_allowlist` 含 dict 列表时会抛 `TypeError`，一并消失。
+- `parse_timecode` 去掉重复表达式。**保留**对 `ValueError` 的捕获：小时字段位数不限，超过 `sys.int_info.default_max_str_digits`（默认 4300）时 `int()` 会抛 `ValueError`，不接住就会变成"退出码 1 + 空 stdout + traceback"，与本版要修的另两处同型。
 
 ### 架构
-- 表格解析归一：`check_report` 的附录扫描与 `quality/boundary` 的边界三格不再各自 `split("|")`，统一用 `markdown.table_rows`。9 组边界表格对照探针结果全等，示例报告与合成报告输出逐字节一致。
+- 表格解析部分归一：`check_report` 的附录扫描不再自己 `split("|")`，改用 `markdown.table_rows`；示例报告与合成报告的新旧输出逐字节一致。
+- `quality/boundary` 的边界三格**没有**归一。试过一版后回退：它用"行数 ≥ 4"探测表格，而 `table_rows` 会连少一个尾竖线的分隔行一起丢掉，2 行数据表会被判成"不是表格"进而放行（假 OK）。已在该函数写明原因，并用一项夹具测试钉住这个形态。
 - `validate_source_scope` / `task_scope` 的 JSONL 解析全部走 `jsonio.read_jsonl`，与"唯一实现"的声明一致。
 
 ### 测试
 - 新增 `tests/test_cli_guards.py`（10 项）：字幕清洗与拒绝覆盖、引文精确区间、下载前的拒绝路径。
 - 新增契约测试 7 项：`--claims` 两条路径、范围链单次报错、评测清单类型边界 3 项；`check_report` 附录表格边界 1 项。
-- 测试总数 113 → 131。
+- 新增边界与时间码 4 项：畸形分隔行仍按表格检查、普通/非法时间码、超长小时字段不抛异常。
+- 测试总数 113 → 135。
 
 ### 文档
 - `architecture.md` 硬约束 5 补记 `download_subtitles.py` 的退出码 `3`（目标已存在、拒绝覆盖）：改代码属于对外行为变更，按"外部契约优先"记为既有约定。

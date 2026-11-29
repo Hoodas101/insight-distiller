@@ -3,6 +3,7 @@ import io
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from decimal import Decimal
 from pathlib import Path
 
 import testutil  # noqa: F401  确保 scripts/ 在导入路径中
@@ -13,6 +14,7 @@ from insight_core.markdown import (numbered_section, sections, split_appendix,
                                    split_frontmatter, table_rows)
 from insight_core.paths import is_safe_relative, write_text_new
 from insight_core.schema import is_iso_date, is_published_at
+from insight_core.task_scope import parse_timecode
 from insight_core.urls import is_public_http_url
 
 
@@ -118,6 +120,24 @@ class PathTest(unittest.TestCase):
             self.assertEqual(target.read_text(encoding="utf-8"), "第一版")
             with self.assertRaises(FileExistsError):
                 write_text_new(target, "第二版")
+
+
+class TimecodeTest(unittest.TestCase):
+    """时间码解析：非法输入一律返回 None，不把异常抛给 CLI。"""
+
+    def test_normal_timecode_parses(self):
+        self.assertEqual(parse_timecode("01:02:03"), Decimal(3723))
+        self.assertEqual(parse_timecode("00:00:01.5"), Decimal("1.5"))
+
+    def test_malformed_timecodes_return_none(self):
+        for value in ("00:60:00", "00:00:60", "00:00:00,500", "1:00:00", "", None, 5):
+            with self.subTest(value=value):
+                self.assertIsNone(parse_timecode(value))
+
+    def test_absurdly_long_hour_field_is_rejected_not_raised(self):
+        # int() 对超过 sys.int_info.default_max_str_digits（默认 4300）的数字串抛 ValueError。
+        # 小时字段位数不限，必须按"格式不合法"处理；否则 CLI 会出现"退出码 1 + 空 stdout + traceback"。
+        self.assertIsNone(parse_timecode("9" * 5000 + ":00:00"))
 
 
 if __name__ == "__main__":
