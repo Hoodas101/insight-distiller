@@ -111,5 +111,23 @@ class StrictModeTest(unittest.TestCase):
         self.assertEqual(strict.returncode, 1, strict.stdout)
 
 
+class AppendixTableTest(unittest.TestCase):
+    """附录表格的边界行：分隔行、空行、无 E 码行都不应影响结论证据判定。"""
+
+    def _mutated(self, extra_row):
+        text = _example_text()
+        anchor = "| --- | --- | --- | --- |\n"
+        start = text.index("## 附录 A｜证据索引")
+        at = text.index(anchor, start) + len(anchor)
+        return text[:at] + extra_row + text[at:]
+
+    def test_extra_separator_and_non_e_rows_are_ignored(self):
+        extra = "| --- | --- | --- | --- |\n| 备注 | 无编号行 | 二手 | 背景说明 |\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            result = run_cli("check_report.py", _report_in(tmp, self._mutated(extra)), "--strict")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("✓ 结论证据等级", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

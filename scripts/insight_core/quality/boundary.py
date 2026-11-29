@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 
 from insight_core.checks import BAD, OK, WARN
-from insight_core.markdown import find_section
+from insight_core.markdown import find_section, table_rows
 from insight_core.quality.context import Doc
 
 
@@ -22,14 +22,12 @@ def boundary_actions(text: str) -> list[str] | None:
     边界写成免责声明就没有用：第三列必须是运行时能照做的动作
     （直接答 / 答并说明是推断 / 说不谈、不硬答）。只写「注意局限」不算。
     """
-    rows = [l for l in text.split("\n")
-            if l.strip().startswith("|") and not re.match(r"^\s*\|[\s:|-]+\|\s*$", l)]
+    rows = table_rows(text)
     if len(rows) < 4:
         return None                     # 不是表格，交给关键词检查
     act = re.compile(r"答|回应|说明|照实|不硬答|推断|引案例|不编|标|查|讲")
     bad = []
-    for line in rows[1:]:
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    for cells in rows[1:]:
         if len(cells) < 3:
             continue
         if cells[0] in ("", "话题"):
