@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import re
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 
 from .jsonio import read_jsonl
@@ -26,16 +26,15 @@ EVIDENCE_STATES = {"current", "invalidated", "historical_output_uncontrolled", "
 
 
 def parse_timecode(value):
+    """HH:MM:SS[.mmm] 转秒数；不是这个格式返回 None。"""
     if not isinstance(value, str):
         return None
     match = TIMECODE.fullmatch(value)
     if not match:
         return None
     hours, minutes, seconds, fraction = match.groups()
-    try:
-        return Decimal(int(hours) * 3600 + int(minutes) * 60 + int(seconds)) + Decimal("0." + fraction) if fraction else Decimal(int(hours) * 3600 + int(minutes) * 60 + int(seconds))
-    except (InvalidOperation, ValueError):
-        return None
+    whole = int(hours) * 3600 + int(minutes) * 60 + int(seconds)
+    return Decimal(whole) + Decimal("0." + fraction) if fraction else Decimal(whole)
 
 
 def check_interval(value, prefix, errors):
