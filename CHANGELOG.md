@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.3 — 2026-11-29
+
+缺陷修复与测试补足。**交付判定不变**：示例报告 strict 仍 10/10，机检规则的通过/阻断边界未改。
+
+### 修复
+- `validate_source_scope.py --claims` 此前**必崩**：函数用了 `Path` 与 `json` 却都没导入，任何带 `--claims` 的调用都抛 `NameError`，退出码 1 与"校验不通过"无法区分。改用 `read_jsonl`，删掉 13 行手写 JSONL 解析。
+- `validate_eval_run.py` 类型检查晚于迭代：`context_manifests` 不是数组时抛 `TypeError`，现在退化为一条可读错误；`answers` 取非对象不再崩溃。
+- `insight_core/task_scope.py`：最后一条变更与 `current_allowlist` 不一致被判定两次、输出两条不同措辞；删除循环后的重复判定。
+- `parse_timecode` 去掉重复表达式与捕不到任何异常的 `except`；14 个用例新旧结果全等。
+
+### 架构
+- 表格解析归一：`check_report` 的附录扫描与 `quality/boundary` 的边界三格不再各自 `split("|")`，统一用 `markdown.table_rows`。9 组边界表格对照探针结果全等，示例报告与合成报告输出逐字节一致。
+- `validate_source_scope` / `task_scope` 的 JSONL 解析全部走 `jsonio.read_jsonl`，与"唯一实现"的声明一致。
+
+### 测试
+- 新增 `tests/test_cli_guards.py`（10 项）：字幕清洗与拒绝覆盖、引文精确区间、下载前的拒绝路径。
+- 新增契约测试 7 项：`--claims` 两条路径、范围链单次报错、评测清单类型边界 3 项；`check_report` 附录表格边界 1 项。
+- 测试总数 113 → 131。
+
+### 文档
+- `architecture.md` 硬约束 5 补记 `download_subtitles.py` 的退出码 `3`（目标已存在、拒绝覆盖）：改代码属于对外行为变更，按"外部契约优先"记为既有约定。
+
 ## 0.1.2 — 2026-11-28
 
 维护性与可移植性版本。**交付行为不变**：报告机检与 Skill 机检的判定、输出文案、退出码与 0.1.1 逐字节一致（已用同一夹具比对当前格式与 `--legacy` 两条路径）。
