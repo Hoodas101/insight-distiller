@@ -56,6 +56,36 @@ class ScopeContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("subject_type", result.stdout)
 
+    def _scope_with_claims(self, tmp, claims):
+        data = json.loads((FIXTURES / "source-scope.json").read_text(encoding="utf-8"))
+        manifest = Path(tmp) / "source-scope.json"
+        manifest.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        claims_path = Path(tmp) / "claims.jsonl"
+        claims_path.write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in claims), encoding="utf-8"
+        )
+        return manifest, claims_path
+
+    def test_source_scope_claims_accepts_public_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, claims = self._scope_with_claims(
+                tmp, [{"claim_id": "C1", "sources": [{"scope_class": "public"}],
+                       "task_source_id": "SRC001"}],
+            )
+            result = run_cli("validate_source_scope.py", manifest, "--claims", claims)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_source_scope_claims_reports_private_source_without_scope_id(self):
+        # 回归：该分支曾因 Path/json 未导入直接抛 NameError，退出码 1 与“校验不通过”无法区分。
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, claims = self._scope_with_claims(
+                tmp, [{"claim_id": "C2", "sources": [{"scope_class": "self_private"}]}],
+            )
+            result = run_cli("validate_source_scope.py", manifest, "--claims", claims)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("private source requires scope_id", result.stdout)
+
 
 class ClaimLedgerTest(unittest.TestCase):
     def test_claim_fixture_is_valid(self):
