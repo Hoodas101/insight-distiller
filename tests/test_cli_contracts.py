@@ -134,6 +134,44 @@ class TaskScopeChainTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
 
 
+class EvalRunContractTest(unittest.TestCase):
+    """评测清单：非法类型要退化为可读错误，不能抛栈（G-03）。"""
+
+    def _run(self, tmp, **extra):
+        data = {
+            "planned_call_ids": ["c1"],
+            "calls": [{
+                "logical_call_id": "c1", "submitted": True, "returned": True, "attempt_count": 1,
+                "single_attempt_guaranteed": True, "schema_valid": True, "semantic_valid": True,
+                "raw_output_present": True,
+            }],
+            "single_attempt_guaranteed": True,
+        }
+        data.update(extra)
+        path = Path(tmp) / "run.json"
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return run_cli("validate_eval_run.py", path)
+
+    def test_valid_run_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run(tmp)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_non_array_context_manifests_reports_instead_of_crashing(self):
+        # 回归：类型检查曾晚于迭代，`context_manifests: 5` 直接抛 TypeError。
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run(tmp, context_manifests=5)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("context_manifests must be an array", result.stdout)
+
+    def test_answers_must_be_object_not_crash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run(tmp, answers=[1, 2])
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
 class ClaimLedgerTest(unittest.TestCase):
     def test_claim_fixture_is_valid(self):
         result = run_cli("validate_claim_ledger.py", FIXTURES / "claims.jsonl")
