@@ -159,6 +159,23 @@ def _local_links(text: str) -> list[str]:
     return links
 
 
+def _declared_versions(text: str) -> dict[str, str]:
+    """frontmatter 里所有 `version` 声明，键为缩进层级。
+
+    技能库台账只读顶层那个（`fm.get("version")`），平台卡片读 `metadata.version`。
+    少写顶层那处，台账里版本就是空字符串——看着装了 0.1.3，盘点却查不到版本。
+    """
+    if not text.startswith("---"):
+        return {}
+    head = text.split("\n---", 1)[0].splitlines()[1:]
+    found = {}
+    for line in head:
+        m = re.match(r"^(\s*)version:\s*[\"']?([0-9][0-9.]*)", line)
+        if m:
+            found[f"indent{len(m.group(1))}"] = m.group(2)
+    return found
+
+
 def _check_docs(errors: list[str]) -> None:
     for name in ("README.md", "SKILL.md"):
         path = ROOT / name
@@ -166,6 +183,16 @@ def _check_docs(errors: list[str]) -> None:
             if not (ROOT / target).exists():
                 errors.append(f"{name}: 链接指向不存在的文件 {target}")
     skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    versions = _declared_versions(skill)
+    if len(versions) != 2 or len(set(versions.values())) != 1:
+        errors.append(
+            f"SKILL.md: 版本号要在 frontmatter 顶层与 metadata 各写一处且相同，实际 {versions or '缺失'}"
+        )
+    else:
+        current = next(iter(versions.values()))
+        for name in ("README.md", "README.en.md"):
+            if f"v{current}" not in (ROOT / name).read_text(encoding="utf-8"):
+                errors.append(f"{name}: 未标注当前版本 v{current}")
     for ref in sorted((ROOT / "references").glob("*.md")):
         if ref.name not in skill:
             others = [

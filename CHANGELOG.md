@@ -14,6 +14,7 @@
 - 表格解析部分归一：`check_report` 的附录扫描不再自己 `split("|")`，改用 `markdown.table_rows`。等价性有构造性依据——`table_rows` 只丢弃"整行仅含 ` -:|`"的行，而 `E_MARK` 需要数字，被丢的行不可能承载 E 号；另有一次性对照探针（含分隔行、空行、无 E 码行的合成报告）新旧输出相同。示例报告 `--strict` 输出逐字节一致。
 - `quality/boundary` 的边界三格**没有**归一。试过一版后回退：它用"行数 ≥ 4"探测表格，而 `table_rows` 会连少一个尾竖线的分隔行一起丢掉，2 行数据表会被判成"不是表格"进而放行（假 OK）。已在该函数写明原因，并用一项夹具测试钉住这个形态。
 - `validate_source_scope` / `task_scope` 的 JSONL 解析全部走 `jsonio.read_jsonl`，与"唯一实现"的声明一致。
+- `arch_check.py` 新增版本一致性检查（硬约束 9）：`SKILL.md` 顶层 `version`、`metadata.version`、两份 README 的 `vX.Y.Z` 四处同一。起因是版本号此前只写在 `metadata` 里，而技能库台账扫描器读的是顶层 `version`，盘出来的版本是空字符串。
 
 ### 测试
 - 新增 `tests/test_cli_guards.py`（10 项）：字幕清洗与拒绝覆盖、引文精确区间、下载前的拒绝路径。
