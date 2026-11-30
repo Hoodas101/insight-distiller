@@ -1,5 +1,10 @@
 # 重构进度与验证记录
 
+> **已归档：记录 0.1.0 → 0.1.2 的过程，不再随版本更新。**
+> 文中「113 项测试」等数字是该批次当时的快照；当前状态见 [`task-pool.md`](task-pool.md)，
+> 逐版变更见 [`CHANGELOG.md`](../CHANGELOG.md)。文内 `refactor/arch-governance` 分支已于 2026-11-29 合并后删除，
+> 查历史用 `git log 373d3b6`。
+
 - 基线提交：`e272b42`（v0.1.0）
 - 本轮分支：`refactor/arch-governance`（worktree 隔离执行）
 - 目标版本：v0.1.1
