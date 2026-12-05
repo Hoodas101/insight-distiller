@@ -156,11 +156,11 @@ class TablePropertyTest(unittest.TestCase):
         self.assertIsNone(boundary_actions(text))
 
 
-    def test_two_column_table_reports_no_bad_cells(self):
-        """已知缺口（task-pool 暂缓 8 ③）：缺「回应方式」列时整行被跳过，判定为无缺陷。
+    def test_two_column_table_is_flagged_as_missing_column(self):
+        """缺「回应方式」列必须报结构问题，不能因为每行被跳过就判「齐」。
 
-        这不是期望行为——一个没有动作列的表被判成「每格都有动作」。改它等于改
-        通过与否的判定，属产品判断，故先钉住现状；修的时候两处一起动。
+        这是 F1：`len(cells) < 3` 原本是 `continue`，`bad` 为空 → 报 ✓。修完返回
+        (缺列的行, 不合格的格子)，两类问题分开，不再混成一个空列表。
         """
         text = "\n".join([
             "## 边界", "",
@@ -169,7 +169,18 @@ class TablePropertyTest(unittest.TestCase):
             "| 相邻领域 | 只能推断 |",
             "| 私人生活 | 资料空白 |",
         ])
-        self.assertEqual(boundary_actions(text), [])
+        self.assertEqual(boundary_actions(text), (["熟悉的专业领域", "相邻领域", "私人生活"], []))
+
+    def test_malformed_separator_is_not_mistaken_for_missing_column(self):
+        """少尾竖线的分隔行仍按分隔行处理：不能被算成「缺列的行」。"""
+        text = "\n".join([
+            "## 边界", "",
+            "| 话题 | 证据情况 | 回应方式 |", "| --- | ---",
+            "| 熟悉的专业领域 | 证据充分 | 直接答 |",
+            "| 相邻领域 | 只能推断 | 答并说明是推断 |",
+            "| 私人生活 | 资料空白 | 说不谈，不硬答 |",
+        ])
+        self.assertEqual(boundary_actions(text), ([], []))
 
 
 class ReportCheckPropertyTest(unittest.TestCase):

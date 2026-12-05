@@ -21,12 +21,13 @@
 | 5 | `srt_to_transcript.py` 接入 `paths.write_text_new` | 它自带一套"符号链接检查 + 临时文件 + hard link"，与 `paths.py` 重复。卡在 `--force` 要"原子替换"而 `write_text_new` 只做"不覆盖"：要么给内核加替换变体（增实体），要么在 force 分支保留 `os.replace`。等真正要改这个脚本时一并定 |
 | 6 | `download_subtitles.py` 的真实下载分支测试 | 需要 yt-dlp 与网络，当前只覆盖拒绝路径。触发：该分支出现真实故障，或要改下载策略 |
 | 7 | 空 `claims.jsonl` 在两个 CLI 里判定不同：`validate_task_input_scope` 报「claims ledger is empty」，`validate_source_scope --claims` 静默通过 | 改前就存在。统一要动对外行为（多一条错误），且 `--claims` 是可选交叉校验，空文件算不算错属产品判断。触发：有人依赖 `--claims` 的空文件行为，或两条路径的结论打架被实际踩到 |
-| 8 | `boundary_actions` 的三处既有缺口：①只有 2 行数据的边界表撞上 `len(rows) < 4` 被判成"不是表格"，随后报「✓ 齐，且每格有回应动作」；②畸形分隔行会当作数据行进 `bad`，被 `bad[:3]` 截断时挤掉真实项；③缺「回应方式」列的两列表整行被 `len(cells) < 3` 跳过，同样报「✓ 齐」（复现见 `docs/invariants.md` 二·F1，2026-12-05 审计新增） | 改判定会改变既有 Skill 的通过与否（半张表该阻断还是放过属产品判断）。触发：发现某 Skill 边界表没写全却报了 ✓ |
+| 8 | `boundary_actions` 的两处既有缺口：①只有 2 行数据的边界表撞上 `len(rows) < 4` 被判成"不是表格"，随后报「✓ 齐，且每格有回应动作」；②畸形分隔行会当作数据行进 `bad`，被 `bad[:3]` 截断时挤掉真实项 | 改判定会改变既有 Skill 的通过与否（半张表该阻断还是放过属产品判断）。触发：发现某 Skill 边界表没写全却报了 ✓ |
 
 ## 已完成
 
 | 事项 | 结果 |
 | --- | --- |
+| `boundary_actions` 缺「回应方式」列被判「齐」 (F1) | 两列表每行 `len(cells) < 3` 被跳过、`bad` 为空 → 报 ✓。改为返回 `(缺列的行, 不合格的格子)`，缺列报 ✗ 并列出涉及行；本地 90 个含边界表的 Skill 修复前后差分 0 处变化；新增单元 + 端到端各 1 项（0.1.5） |
 | `validate_source_scope.py --claims` 崩溃 | `Path`/`json` 未导入，必抛 `NameError`；改用 `read_jsonl`，新增 2 项契约测试，探针确认旧实现下变红（0.1.3） |
 | `validate_eval_run.py` 类型检查顺序 | `context_manifests` 非数组时抛 `TypeError`；检查提到迭代之前，新增 3 项契约测试（0.1.3） |
 | `task_scope.py` 重复判定 | 允许清单不一致报两次错；删掉后置重复块，新增 2 项契约测试（0.1.3） |

@@ -8,7 +8,7 @@
 
 [看一份报告](examples/example-report.md) · [安装](#安装) · [怎么用](#怎么用) · [它怎么工作](#它怎么工作)
 
-MIT 开源 · Agent Skill · v0.1.4 · [English](README.en.md)
+MIT 开源 · Agent Skill · v0.1.5 · [English](README.en.md)
 
 </div>
 

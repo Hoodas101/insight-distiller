@@ -286,6 +286,24 @@ class BoundaryTest(Base):
         # 必须走到「回应方式不是动作」这条判定，而不是被「缺：资料空白」之类的关键词检查短路
         self.assertIn("回应方式不是动作", out)
 
+    def test_missing_action_column_is_blocking(self):
+        # 两列表没有「回应方式」列：每行不足三格，曾因整行跳过而报「✓ 齐」。
+        qf.replace(
+            self.root, "SKILL.md",
+            "| 话题 | 证据情况 | 回应方式 |\n| --- | --- | --- |\n"
+            "| 熟悉的专业领域 | 证据充分 | 直接答，引 C01 |\n"
+            "| 相邻领域 | 只能推断 | 答并说明是推断 |\n"
+            "| 私人生活 | 资料空白 | 说不谈，不硬答 |\n",
+            "| 话题 | 证据情况 |\n| --- | --- |\n"
+            "| 熟悉的专业领域 | 证据充分 |\n"
+            "| 相邻领域 | 只能推断 |\n"
+            "| 私人生活 | 资料空白 |\n",
+        )
+        code, rows, out = qf.run_quality_full(self.root)
+        self.assertEqual(code, 1)
+        self.assert_mark(rows, "边界三格", "✗")
+        self.assertIn("缺「回应方式」列", out)
+
     def test_missing_usage_ban_warns(self):
         qf.replace(self.root, "SKILL.md", "使用禁区：不做心理诊断，不代替本人表态。", "")
         _, rows = self.check()
