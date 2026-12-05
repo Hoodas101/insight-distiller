@@ -217,6 +217,8 @@ def validate_claim_links(claims_path, scope_ids):
     rows = read_jsonl(claims_path, "claims", errors)
     if rows is None:
         return errors
+    if not rows and not errors:
+        errors.append("claims ledger is empty")
     for lineno, row in rows:
         sources = row.get("sources")
         if not isinstance(sources, list):

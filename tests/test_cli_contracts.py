@@ -86,6 +86,26 @@ class ScopeContractTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("private source requires scope_id", result.stdout)
 
+    def test_source_scope_empty_claims_is_reported(self):
+        # 空台账不能静默通过：传 --claims 是「要核验这些主张」的显式声明，
+        # 空文件等于声明与现实不符；此前只有缺失文件才报错，清空内容反而放过。
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest, claims = self._scope_with_claims(tmp, [])
+            result = run_cli("validate_source_scope.py", manifest, "--claims", claims)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("claims ledger is empty", result.stdout)
+
+    def test_task_input_scope_empty_claims_is_reported(self):
+        # 与上一条对称：两个 CLI 对同一份空台账给同一结论。
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "task-input-scope.json"
+            manifest.write_bytes((FIXTURES / "task-input-scope.json").read_bytes())
+            claims = Path(tmp) / "claims.jsonl"
+            claims.write_text("", encoding="utf-8")
+            result = run_cli("validate_task_input_scope.py", manifest, "--claims", claims)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("claims ledger is empty", result.stdout)
+
 
 class TaskScopeChainTest(unittest.TestCase):
     """范围变更链：同一条允许清单一致性规则只应报一次错（G-02）。"""
