@@ -16,39 +16,47 @@ def list_items(text: str) -> list[str]:
     return re.findall(r"^(?:[-*+]|\d+[.、)])\s+\S", text, re.MULTILINE)
 
 
-def boundary_actions(text: str) -> tuple[list[str], list[str]] | None:
+_GRID_HEADER = re.compile(r"话题|场景|领域|情境")
+
+
+def _is_separator(cells: list[str]) -> bool:
+    """分隔行：每格只由 - 与 : 组成（允许首尾缺竖线造成的空格）。"""
+    solid = [c for c in cells if c]
+    return bool(solid) and all(re.fullmatch(r":?-+:?", c) for c in solid)
+
+
+def boundary_actions(text: str) -> tuple[list[str], list[str], int] | None:
     """读边界三格的表格。
 
-    返回 (缺「回应方式」列的行, 第三列不像动作的格子)；不是表格返回 None。
-    两类问题分开返回：前者是表结构缺列，后者是内容不合格。混在一个列表里
-    就分不清「表少了列」和「列写空了」——两列表曾因每行 `len(cells) < 3`
-    被整行跳过、`bad` 为空，最后报「✓ 齐，且每格有回应动作」。
+    返回 (缺「回应方式」列的行, 第三列不像动作的格子, 数据行数)；
+    不是三格表返回 None，由关键词检查兜底。三类问题各占一项：
+    表结构缺列、列内容不合格、表本身没写满三行——混在一个列表里就分不清
+    「表少了列」和「列写空了」，两列表曾因每行 `len(cells) < 3` 被整行跳过、
+    `bad` 为空，最后报「✓ 齐，且每格有回应动作」。
 
     这里不用 markdown.table_rows：它按"整行只含 -:| 就丢掉"的规则过滤，
-    连少一个尾竖线的分隔行（形如 `| --- | ---`，末列没有收尾的 `|`）也丢掉，
-    会让"行数 ≥ 4 才算表格"的判据失效，把 2 行数据表当成"不是表格"而放行。
+    会把分隔行当噪声删掉，无法区分"没有表格"与"表格写了但不满三行"。
     本函数要的是句法层面的表格探测，不是内容层面的行提取。
     """
-    rows = [l for l in text.split("\n")
-            if l.strip().startswith("|") and not re.match(r"^\s*\|[\s:|-]+\|\s*$", l)]
-    if len(rows) < 4:
-        return None                     # 不是表格，交给关键词检查
+    rows = [l for l in text.split("\n") if l.strip().startswith("|")]
+    if not rows or not _GRID_HEADER.search(rows[0]):
+        return None                     # 不是三格表，交给关键词检查
     act = re.compile(r"答|回应|说明|照实|不硬答|推断|引案例|不编|标|查|讲")
-    separator = re.compile(r"^:?-+:?$")
     missing: list[str] = []
     bad = []
+    data = 0
     for line in rows[1:]:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 3:
-            if all(separator.match(c) for c in cells):
-                continue                # 少尾竖线的分隔行，照旧不算数据行
-            missing.append(cells[0] or "（无话题）")
-            continue
+        if _is_separator(cells):
+            continue                    # 少尾竖线或多一列的分隔行，都不是数据
         if cells[0] in ("", "话题"):
-            continue
-        if not act.search(cells[-1]):
+            continue                    # 重复表头
+        data += 1
+        if len(cells) < 3:
+            missing.append(cells[0] or "（无话题）")
+        elif not act.search(cells[-1]):
             bad.append(cells[0] or cells[-1][:12])
-    return missing, bad
+    return missing, bad, data
 
 
 def check_boundary(rep, doc: Doc, v2: bool) -> None:
@@ -74,8 +82,11 @@ def check_boundary(rep, doc: Doc, v2: bool) -> None:
         if result is None:
             rep.add(OK, "边界三格", "齐，且每格有回应动作")
         else:
-            missing, bad = result
-            if missing:
+            missing, bad, data = result
+            if data < 3:
+                rep.add(BAD, "边界三格", f"边界表只有 {data} 行数据，三格要各占一行",
+                        "每格一行，最后写运行时照做得了的动作：直接答 / 答并说明是推断 / 说不谈，不硬答")
+            elif missing:
                 rep.add(BAD, "边界三格", "边界表缺「回应方式」列：" + "、".join(missing[:3]),
                         "第三列写运行时照做得了的动作：直接答 / 答并说明是推断 / 说不谈，不省这一列")
             elif bad:

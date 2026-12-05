@@ -279,7 +279,8 @@ class BoundaryTest(Base):
             "熟悉的专业领域与只能推断的情形，以及资料空白，见下表说明。\n\n"
             "| 话题 | 证据情况 | 回应方式 |\n| --- | ---\n"
             "| 熟悉 | 证据充分 | 注意局限 |\n"
-            "| 推断 | 只能推断 | 注意局限 |\n",
+            "| 推断 | 只能推断 | 注意局限 |\n"
+            "| 空白 | 资料空白 | 注意局限 |\n",
         )
         _, rows, out = qf.run_quality_full(self.root)
         self.assert_mark(rows, "边界三格", "✗")
@@ -303,6 +304,37 @@ class BoundaryTest(Base):
         self.assertEqual(code, 1)
         self.assert_mark(rows, "边界三格", "✗")
         self.assertIn("缺「回应方式」列", out)
+
+    def test_short_grid_table_is_blocking(self):
+        # 表头 + 2 行数据：三格只写了两格。曾因 len(rows) < 4 被判「不是表格」→ 报 ✓。
+        qf.replace(
+            self.root, "SKILL.md",
+            "| 话题 | 证据情况 | 回应方式 |\n| --- | --- | --- |\n"
+            "| 熟悉的专业领域 | 证据充分 | 直接答，引 C01 |\n"
+            "| 相邻领域 | 只能推断 | 答并说明是推断 |\n"
+            "| 私人生活 | 资料空白 | 说不谈，不硬答 |\n",
+            "三个话题：熟悉的专业领域（证据充分）、相邻领域（只能推断）、资料空白。\n\n"
+            "| 话题 | 证据情况 | 回应方式 |\n| --- | --- | --- |\n"
+            "| 熟悉的专业领域 | 证据充分 | 直接答，引 C01 |\n"
+            "| 相邻领域 | 只能推断 | 答并说明是推断 |\n",
+        )
+        code, rows, out = qf.run_quality_full(self.root)
+        self.assertEqual(code, 1)
+        self.assert_mark(rows, "边界三格", "✗")
+        self.assertIn("只有 2 行数据", out)
+
+    def test_separator_row_never_appears_in_bad_cells(self):
+        # 三格分隔行少尾竖线时 cells 恰好 3 个，旧实现把它当数据行送进 bad。
+        qf.replace(
+            self.root, "SKILL.md",
+            "| 私人生活 | 资料空白 | 说不谈，不硬答 |",
+            "| 私人生活 | 资料空白 | 注意局限 |",
+        )
+        qf.replace(self.root, "SKILL.md", "| --- | --- | --- |", "| --- | --- | ---")
+        code, rows, out = qf.run_quality_full(self.root)
+        self.assertEqual(code, 1)
+        self.assert_mark(rows, "边界三格", "✗")
+        self.assertIn("回应方式不是动作：私人生活", out)
 
     def test_missing_usage_ban_warns(self):
         qf.replace(self.root, "SKILL.md", "使用禁区：不做心理诊断，不代替本人表态。", "")

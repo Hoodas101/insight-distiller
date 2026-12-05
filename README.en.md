@@ -8,7 +8,7 @@
 
 [Read a sample report](examples/example-report.md) · [Install](#install) · [Usage](#usage) · [How it works](#how-it-works)
 
-MIT · Agent Skill · v0.1.5 · [中文](README.md)
+MIT · Agent Skill · v0.1.6 · [中文](README.md)
 
 </div>
 

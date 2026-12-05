@@ -142,25 +142,36 @@ class TablePropertyTest(unittest.TestCase):
                     joined = [cell.strip() for cell in row]
                     self.assertIn(joined, got, f"分隔行 {sep!r} 下丢了数据行 {row}")
 
-    def test_boundary_actions_returns_none_below_four_rows(self):
-        """已知缺口（task-pool 暂缓 8）：不足 4 行时按「不是表格」处理。
+    def test_short_table_reports_row_count_instead_of_none(self):
+        """不足三行数据的三格表要回真实行数，不能回 None。
 
-        这条不是期望行为，而是把现状钉住：一旦决定修，本用例必须一起改，
-        否则修复会悄悄退回去。
+        task-pool 暂缓 8 ①（0.1.6 已修）：`len(rows) < 4` 把「表头 + 2 行数据」判成「不是表格」，
+        交给关键词检查后报 ✓——表格只写了两格却报「齐」。现在返回真实行数，
+        由 `check_boundary` 报缺格。
         """
         text = "\n".join([
             "## 边界", "",
             "| 话题 | 边界 | 回应 |", "| --- | --- | --- |",
-            "| 育儿 | 熟悉 | 注意局限 |",
+            "| 育儿 | 熟悉 | 直接答 |",
+        ])
+        self.assertEqual(boundary_actions(text), ([], [], 1))
+
+    def test_table_with_non_grid_header_is_not_treated_as_boundary(self):
+        """局限表之类不是三格表，仍返回 None，由关键词检查兜底。"""
+        text = "\n".join([
+            "## 边界", "",
+            "| 局限 | 说明 |", "| --- | --- |",
+            "| 材料 | 只有 2024 年后 |",
+            "| 时间 | 截至 2026-01 |",
+            "| 地域 | 只看公开报道 |",
         ])
         self.assertIsNone(boundary_actions(text))
-
 
     def test_two_column_table_is_flagged_as_missing_column(self):
         """缺「回应方式」列必须报结构问题，不能因为每行被跳过就判「齐」。
 
         这是 F1：`len(cells) < 3` 原本是 `continue`，`bad` 为空 → 报 ✓。修完返回
-        (缺列的行, 不合格的格子)，两类问题分开，不再混成一个空列表。
+        (缺列的行, 不合格的格子, 数据行数)，三类问题分开，不再混成一个空列表。
         """
         text = "\n".join([
             "## 边界", "",
@@ -169,7 +180,8 @@ class TablePropertyTest(unittest.TestCase):
             "| 相邻领域 | 只能推断 |",
             "| 私人生活 | 资料空白 |",
         ])
-        self.assertEqual(boundary_actions(text), (["熟悉的专业领域", "相邻领域", "私人生活"], []))
+        self.assertEqual(boundary_actions(text),
+                         (["熟悉的专业领域", "相邻领域", "私人生活"], [], 3))
 
     def test_malformed_separator_is_not_mistaken_for_missing_column(self):
         """少尾竖线的分隔行仍按分隔行处理：不能被算成「缺列的行」。"""
@@ -180,7 +192,33 @@ class TablePropertyTest(unittest.TestCase):
             "| 相邻领域 | 只能推断 | 答并说明是推断 |",
             "| 私人生活 | 资料空白 | 说不谈，不硬答 |",
         ])
-        self.assertEqual(boundary_actions(text), ([], []))
+        self.assertEqual(boundary_actions(text), ([], [], 3))
+
+    def test_three_cell_separator_never_becomes_a_bad_row(self):
+        """三格分隔行少尾竖线时 cells 恰好 3 个，旧实现把它当数据行进 bad。
+
+        暂缓 8 ②（0.1.6 已修）：`bad[:3]` 截断时这个 `---` 会挤掉真实项，报错文案里出现
+        「这些格子的回应方式不是动作：---、…」。分隔行必须在进出 bad 之前就被认出来。
+        """
+        text = "\n".join([
+            "## 边界", "",
+            "| 话题 | 证据情况 | 回应方式 |", "| --- | --- | ---",
+            "| 熟悉的专业领域 | 证据充分 | 直接答 |",
+            "| 相邻领域 | 只能推断 | 答并说明是推断 |",
+            "| 私人生活 | 资料空白 | 注意局限 |",
+        ])
+        self.assertEqual(boundary_actions(text), ([], ["私人生活"], 3))
+
+    def test_extra_column_separator_never_becomes_a_bad_row(self):
+        """分隔行比数据行多一列时，同样不能被当成数据。"""
+        text = "\n".join([
+            "## 边界", "",
+            "| 话题 | 证据情况 | 回应方式 |", "| --- | --- | --- | --- |",
+            "| 熟悉的专业领域 | 证据充分 | 直接答 |",
+            "| 相邻领域 | 只能推断 | 答并说明是推断 |",
+            "| 私人生活 | 资料空白 | 说不谈，不硬答 |",
+        ])
+        self.assertEqual(boundary_actions(text), ([], [], 3))
 
 
 class ReportCheckPropertyTest(unittest.TestCase):
