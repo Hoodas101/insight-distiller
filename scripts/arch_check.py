@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import ast
 import importlib.util
+from functools import lru_cache
 import re
 import sys
 from pathlib import Path
@@ -40,8 +41,13 @@ def _package_of(path: Path) -> str:
     return _module_name(path) if path.name == "__init__.py" else _module_name(path).rsplit(".", 1)[0]
 
 
-def _imports(path: Path) -> list[str]:
-    """文件导入的模块全名，相对导入解析成绝对名。"""
+@lru_cache(maxsize=None)
+def _imports(path: Path) -> tuple[str, ...]:
+    """文件导入的模块全名，相对导入解析成绝对名。
+
+    结果缓存：`_check_imports` 与 `_check_core_reuse` 会对同一批文件各扫一遍，
+    不缓存就要把 42 个文件解析两次（实测占整体耗时的一半以上）。
+    """
     tree = ast.parse(path.read_text(encoding="utf-8"))
     package = _package_of(path).split(".")
     names: list[str] = []
@@ -55,9 +61,10 @@ def _imports(path: Path) -> list[str]:
                 names.append(".".join(base) + suffix)
             elif node.module:
                 names.append(node.module)
-    return names
+    return tuple(names)
 
 
+@lru_cache(maxsize=None)
 def _is_third_party(name: str) -> bool:
     """通过安装路径判断是否依赖第三方包；技能必须保持纯标准库。"""
     if name in sys.builtin_module_names:
