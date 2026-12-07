@@ -56,7 +56,7 @@
 6. **新增脚本必须登记**：`SKILL.md` 的工具清单是调用方的唯一索引，未登记的脚本视为死实体。
 7. **删除优先**：替代实现上线后，同一批内迁移调用方并删除旧实现，不保留兼容层。
 8. **输出编码统一**：每个 CLI 导入后调用一次 `ensure_utf8_console()`。Windows 的 GBK/cp1252 控制台打不出 ✓/✗ 与中文，缺这一行在 CI 的 Windows 作业上直接崩。
-9. **版本号两处同源**：`SKILL.md` frontmatter 顶层 `version` 与 `metadata.version` 必须同时写、且相同，两份 README 标同一个 `vX.Y.Z`，由 `arch_check.py` 校验。顶层那处是技能库台账的唯一读取处（`fm.get("version")`），只写 `metadata` 时台账里的版本是空字符串——盘点看得见技能，看不见版本。
+9. **版本号两处同源**：`SKILL.md` frontmatter 顶层 `version` 与 `metadata.version` 必须同时写、且相同，两份 README 标同一个 `vX.Y.Z`，由 `arch_check.py` 校验。顶层那处是技能库台账的唯一读取处（`fm.get("version")`），只写 `metadata` 时台账里的版本是空字符串——盘点看得见技能，看不见版本。README 里的 `vX.Y.Z` 写在 releases 徽章的 alt 文本上：可见版本由 badge 从 latest release 自动取，alt 那处是机检锚点，改版本只需改 alt 与 `SKILL.md`。
 
 ## 四、改动落点
 

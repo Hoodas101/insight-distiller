@@ -8,7 +8,12 @@
 
 [Read a sample report](examples/example-report.md) · [Install](#install) · [Usage](#usage) · [How it works](#how-it-works)
 
-MIT · Agent Skill · v0.1.7 · [中文](README.md)
+MIT · Agent Skill · [中文](README.md)
+
+<!-- The badge's alt text carries the version: arch_check requires each README to
+     state vX.Y.Z (constraint 9). The visible version comes from the latest release,
+     so a version bump touches only this alt and SKILL.md. -->
+[![v0.1.7](https://img.shields.io/github/v/release/Hoodas101/insight-distiller?display_name=tag&sort=semver&label=release)](https://github.com/Hoodas101/insight-distiller/releases/latest)
 
 </div>
 
@@ -16,18 +21,18 @@ MIT · Agent Skill · v0.1.7 · [中文](README.md)
 
 ## What it does
 
-Insight Distiller is a skill package for AI agents. Tell it who or what you want to study, hand it the materials you are allowed to use, and it writes an insight report on that person or organization.
+Give an AI agent a subject and a batch of materials; it returns an insight report whose judgments trace back line by line — every judgment in the body carries a code, and the appendix maps each code to its original location.
 
-Every judgment carries a reference code you can follow back to the original location. What is inference, where evidence is thin, and which common beliefs the materials actually overturn — all of that sits in the open instead of a footnote.
+Three things stay in the open: what is inference, where evidence is thin, and which circulating claims the materials actually overturn. Not pushed into footnotes, not left for the reader to sort out.
 
 It deliberately does not do three things: ordinary summaries, psychological diagnosis, or imitating how someone talks.
 
 ## When it is useful
 
-- You are writing a profile or an industry memo, have read a pile of material, and still cannot commit to a conclusion.
-- You want to understand how an expert decides and ships, not memorize their quotes.
-- A specialist in your company is leaving and you want their judgment pattern to stay.
-- You want to know where "what you assumed" and "what the materials say" diverge.
+- You are writing a profile, an industry memo, or evaluating a founder: a pile of material read, still no conclusion you dare commit to.
+- You want to understand how an expert judges and trades off, not memorize a few quotes.
+- A specialist on your team is leaving and you want their judgment pattern to stay.
+- You want to check where "what you assumed" and "what the materials actually say" diverge.
 
 ## See a sample first
 
