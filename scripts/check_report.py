@@ -2,13 +2,13 @@
 """
 机检一份知微蒸馏报告的交付纪律。与 quality_check.py 分工：
 - quality_check.py 检查运行时 Skill 目录（结构/台账/边界）；
-- check_report.py 检查默认交付的报告 markdown（锚点映射/版式/外化产物/验证状态）。
+- check_report.py 检查默认交付的报告 markdown（锚点映射/版式/外化产物/验证状态/行文工艺）。
 
 它查的是「规则有没有落地」，不查事实真伪、洞见深浅或真人质量。静态检查通过
 不等于报告真实有效；这不是真人盲评，也不证明质量已提升。
 
 用法:
-    python3 check_report.py <report.md> [--strict]
+    python3 check_report.py <report.md> [--strict] [--json]
 
 输出 ✓ / ! / ✗：✗ 阻断（必须修），! 待关注，✓ 通过。
 """
@@ -30,17 +30,33 @@ CIRCLED = re.compile(r"[①②③④⑤⑥]")
 TPL_HEAD = re.compile(r"^#{1,4}\s+.*[（(](?:遇到|\d+\s*[–-]\s*\d+\s*张|≥\s*\d+|有则写).*[）)]", re.M)
 LIT_HEAD = re.compile(r"^#{1,4}\s+.*(?:先看错的几处|惯用的几手|随身的几条规矩|几个关键节点|日子怎么过|他怎么想问题).*$", re.M)
 CN_NUM_HEAD = re.compile(r"^##\s+[一二三四五六七八九十]+、", re.M)
+SUPERLATIVE = re.compile(r"终局|必然|证明|一定")
+AI_CLICHE = re.compile(r"此外|值得注意的是|总的来说|不仅如此|由此可见")
+NOT_BUT = re.compile(r"不是[^。；！？\n]{1,22}而是")
+
+
+def _appendix_e_codes(appendix: str) -> set[str]:
+    """只从附录 A 表格第一列提取已登记的 E 码，避免正文散落提及被误判为已定位。"""
+    rows = table_rows(appendix)
+    codes: set[str] = set()
+    for cells in rows:
+        if cells:
+            codes.update(E_MARK.findall(cells[0]))
+    if codes:
+        return codes
+    # 若附录里存在表但无 E 码，则不回退全文本，真实暴露缺失；无表时保持空集。
+    return set()
 
 
 def check_xref(rep, body, appendix):
-    """① 正文锚点 ↔ 附录 A 1:1 映射、悬空编号"""
+    """① 正文锚点 ↔ 附录 A 表格第一列 1:1 映射、悬空编号"""
     body_e = set(E_MARK.findall(body))
-    app_e = set(E_MARK.findall(appendix))
+    app_e = _appendix_e_codes(appendix)
     missing = sorted(body_e - app_e, key=lambda x: int(x[1:]))
     if missing:
-        rep.add(BAD, "证据映射", "正文锚点在附录 A 缺失：" + "、".join(missing), "补齐附录条目或删掉悬空锚点")
+        rep.add(BAD, "证据映射", "正文锚点在附录 A 缺失：" + "、".join(missing), "补齐附录 A 证据表条目或删掉悬空锚点")
     elif not appendix:
-        rep.add(BAD, "证据映射", "未找到「附录 A｜证据索引」", "按 report-template 补附录 A 六列表")
+        rep.add(BAD, "证据映射", "未找到「附录 A｜证据索引」", "按 report-template 补附录 A 四列表")
     elif not body_e:
         rep.add(WARN, "证据映射", "正文未出现任何 [E##] 锚点", "关键判断段末应挂锚点；纯叙述报告可说明例外")
     else:
@@ -51,7 +67,7 @@ def check_xref(rep, body, appendix):
 
 
 def check_inline_anchor(rep, body):
-    """② 正文行内锚点为零 + 段末同行"""
+    """② 正文行内锚点为零 + 段末同行（覆盖中英文正文）"""
     solo, inside = 0, []
     for line in body.split("\n"):
         st = line.strip()
@@ -62,7 +78,7 @@ def check_inline_anchor(rep, body):
         if E_TAG.fullmatch(st):
             solo += 1
         m = re.search(r"\[E\d+(?:/E\d+)*\](.+)$", st)
-        if m and re.search(r"[\u4e00-\u9fff]", m.group(1)):
+        if m and re.search(r"[\u4e00-\u9fffA-Za-z0-9]", m.group(1)):
             inside.append(st[:50])
     if solo:
         rep.add(BAD, "锚点落位", f"正文有 {solo} 处锚点另起一行", "锚点须紧接关键段最后一句句末同一行，不另起行")
@@ -96,6 +112,8 @@ def check_headings(rep, text):
         rep.add(OK, "标题明确化", "无括号模板/文艺隐喻标题")
     heads = CN_NUM_HEAD.findall(text)
     nums = [re.match(r"##\s+([一二三四五六七八九十]+)、", h).group(1) for h in heads]
+    cn_map = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+
     def cn2int(n):
         if n == "十":
             return 10
@@ -103,13 +121,13 @@ def check_headings(rep, text):
             a, b = n.split("十")
             return (cn_map.get(a, 1) * 10) + (cn_map.get(b, 0) if b else 0)
         return cn_map.get(n, -1)
-    cn_map = {"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9}
+
     if nums:
         idx = [cn2int(n) for n in nums]
         if any(i < 0 for i in idx):
             rep.add(WARN, "分节编号", "中文数字节编号无法解析", "用「一、二、…、十、十一、」规范写法")
         else:
-            gaps = [i for i in range(1, len(idx)) if idx[i] != idx[i-1] + 1]
+            gaps = [i for i in range(1, len(idx)) if idx[i] != idx[i - 1] + 1]
             if gaps:
                 rep.add(WARN, "分节编号", f"中文数字节编号有跳号/重复（{nums[:6]}…）", "删可选节后重新连续编号，不留空号")
             else:
@@ -130,19 +148,15 @@ def check_delta_ledger(rep, text):
         rep.add(WARN, "增量账本", f"账本仅 {len(data)} 条基线行（须逐项列全可过时断言；基线少时写明基线项总数上限，不凑数）", "补齐逐项核对的基线条目")
     else:
         rep.add(OK, "增量账本", f"{len(data)} 条基线行")
-    # 判定列
     verdicts = [c for r in data for c in r[1:] if re.search(r"推翻|加深|新增|证实|保持", c)]
     if data and not verdicts:
         rep.add(BAD, "增量账本", "判定列缺失（无推翻/加深/新增/证实/保持字样）", "每行判定列写明判定与 [E##]")
-    # 推翻至少一行，或逐项说明无推翻
     has_overturn = any("推翻" in c for c in verdicts)
     no_overturn_note = bool(re.search(r"逐项核对.{0,12}无推翻|无.{0,4}推翻", sec))
     if data and not has_overturn and not no_overturn_note:
         rep.add(WARN, "增量账本", "无「推翻」行，也未逐项说明为何无推翻", "补一条推翻，或写明逐项核对后无推翻及各基线结论")
-    # 禁止孤立"勘误：无"
     if re.search(r"(?<!禁止)(?<!无孤立的)勘误[：:]\s*无", text):
         rep.add(BAD, "增量账本", '出现孤立的"勘误：无"', "改为逐项列出核对过的基线及结论")
-    # 基线列点名三类
     named = set()
     for r in data:
         for k in ("简报", "旧报告", "调研前", "先验"):
@@ -196,14 +210,13 @@ def check_attribution(rep, text):
 
 
 def check_conclusion_evidence(rep, body, appendix):
-    """P1-1：结论节锚点指向 C/D 级且未标「仅作旁证」→ WARN"""
+    """⑨ 结论节锚点指向 C/D 级且未标「仅作旁证」→ WARN"""
     if not has_numbered_section(body, r"先看结论"):
         return
     csec = numbered_section(body, r"先看结论")
     concl_e = set(E_MARK.findall(csec))
     if not concl_e:
         return
-    # 附录表中按 E 号收集限制列文本
     low = []
     for cells in table_rows(appendix):
         em = E_MARK.search(cells[0])
@@ -219,15 +232,85 @@ def check_conclusion_evidence(rep, body, appendix):
         rep.add(OK, "结论证据等级", f"结论节 {len(concl_e)} 个锚点未发现未降级的 C/D 证据")
 
 
+def check_summary_and_conclusions(rep, body):
+    """⑩ 一句话总纲（≤40 字）+ 结论条数（3–6 条）+ 防机械主语开头"""
+    if not has_numbered_section(body, r"先看结论"):
+        return
+    csec = numbered_section(body, r"先看结论")
+    issues = []
+    sm = re.search(r"\*\*一句话总纲\*\*[：:]\s*([^\n]+)", csec)
+    if not sm:
+        issues.append("缺少「**一句话总纲**：」")
+    else:
+        summary = E_TAG.sub("", sm.group(1)).strip()
+        if len(summary) > 40:
+            issues.append(f"一句话总纲 {len(summary)} 字（建议 ≤40 字）")
+    items = [m.group(1).strip() for m in re.finditer(r"^\s*\d+\.\s+(.+)$", csec, re.M)]
+    if not (3 <= len(items) <= 6):
+        issues.append(f"结论条数为 {len(items)} 条（建议 3–6 条）")
+    pronoun_starts = sum(1 for item in items if re.match(r"^(?:他|她)\b|^(?:他|她)[\u4e00-\u9fff]", item))
+    if pronoun_starts >= 2:
+        issues.append(f"有 {pronoun_starts} 条结论以「他/她」机械开头")
+    if issues:
+        rep.add(WARN, "总纲与结论", "；".join(issues), "首屏配 ≤40 字总纲、3–6 条判断句，主语明确时省略「他/她」")
+    else:
+        rep.add(OK, "总纲与结论", f"总纲 ≤40 字，结论 {len(items)} 条，无机械主语开头")
+
+
+def check_superlatives(rep, body):
+    """⑪ 结论节使用最高级词（终局/必然/证明/一定）时，核对「使用边界」存在"""
+    if not has_numbered_section(body, r"先看结论"):
+        return
+    csec = numbered_section(body, r"先看结论")
+    hits = sorted(set(SUPERLATIVE.findall(csec)))
+    if not hits:
+        return
+    has_bounds = has_numbered_section(body, r"使用边界")
+    if not has_bounds:
+        rep.add(WARN, "最高级词限定", f"结论出现最高级词 {hits}，但缺少「使用边界」节做对应限定", "补「使用边界」节或改用与证据强度相称的表述")
+        return
+    bsec = numbered_section(body, r"使用边界")
+    if len(bsec.strip()) < 40:
+        rep.add(WARN, "最高级词限定", f"结论出现最高级词 {hits}，但「使用边界」内容过薄", "在「使用边界」写明推翻条件与外推限制")
+    else:
+        rep.add(OK, "最高级词限定", f"结论含 {hits}，已设「使用边界」承接限定")
+
+
+def check_ai_cliches(rep, body):
+    """⑫ 去 AI 味轻检：机械过渡词与「不是…而是…」套路密度"""
+    cliches = AI_CLICHE.findall(body)
+    not_buts = NOT_BUT.findall(body)
+    if len(cliches) >= 4 or len(not_buts) >= 3:
+        rep.add(
+            WARN, "行文去AI味",
+            f"检测到高频模板句式（机械过渡词 {len(cliches)} 处、「不是…而是…」{len(not_buts)} 处）",
+            "删去「此外/值得注意的是/总的来说」等机械过渡，减少排比与套路句",
+        )
+    else:
+        rep.add(OK, "行文去AI味", f"未见高频模板堆积（过渡词 {len(cliches)} 处、套路句 {len(not_buts)} 处）")
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="机检知微蒸馏报告的交付纪律；不查事实真伪与洞见质量。")
     ap.add_argument("target", help="报告 markdown 路径")
     ap.add_argument("--strict", action="store_true", help="把 WARN 也当失败退出")
+    ap.add_argument("--json", action="store_true", dest="as_json", help="输出机器可读 JSON（供 Agent 自修循环）")
     args = ap.parse_args(argv)
     p = Path(args.target)
     if not p.is_file():
-        print(f"✗ 找不到 {p}")
+        if args.as_json:
+            import json
+            print(json.dumps({
+                "target": str(p),
+                "passed": False,
+                "exit_code": 2,
+                "error": f"找不到 {p}",
+                "counts": {"ok": 0, "warn": 0, "bad": 0},
+                "checks": [],
+            }, ensure_ascii=False, indent=2))
+        else:
+            print(f"✗ 找不到 {p}")
         return 2
     text = p.read_text(encoding="utf-8", errors="replace")
     body, appendix = split_appendix(text)
@@ -241,6 +324,11 @@ def main(argv=None):
     check_validation(rep, text)
     check_attribution(rep, text)
     check_conclusion_evidence(rep, body, appendix)
+    check_summary_and_conclusions(rep, body)
+    check_superlatives(rep, body)
+    check_ai_cliches(rep, body)
+    if args.as_json:
+        return rep.dump_json(target=p.name, strict=args.strict)
     print(f"机检报告：{p.name}")
     print("-" * 56)
     return rep.dump(strict=args.strict)

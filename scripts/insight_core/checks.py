@@ -4,9 +4,11 @@
 """
 from __future__ import annotations
 
+import json
 import sys
 
 OK, WARN, BAD = "✓", "!", "✗"
+_LEVEL = {OK: "ok", WARN: "warn", BAD: "bad"}
 
 
 def ensure_utf8_console() -> None:
@@ -26,6 +28,39 @@ class CheckReport:
 
     def add(self, mark: str, name: str, message: str, fix: str = "") -> None:
         self.rows.append((mark, name, message, fix))
+
+    def exit_code(self, *, strict: bool = False) -> int:
+        bad = sum(1 for row in self.rows if row[0] == BAD)
+        warn = sum(1 for row in self.rows if row[0] == WARN)
+        return 1 if bad or (strict and warn) else 0
+
+    def to_dict(self, *, target: str = "", strict: bool = False) -> dict:
+        bad = sum(1 for row in self.rows if row[0] == BAD)
+        warn = sum(1 for row in self.rows if row[0] == WARN)
+        ok = sum(1 for row in self.rows if row[0] == OK)
+        rc = 1 if bad or (strict and warn) else 0
+        return {
+            "target": target,
+            "strict": strict,
+            "passed": rc == 0,
+            "exit_code": rc,
+            "counts": {"ok": ok, "warn": warn, "bad": bad},
+            "checks": [
+                {
+                    "mark": mark,
+                    "level": _LEVEL.get(mark, "unknown"),
+                    "name": name,
+                    "message": message,
+                    "fix": fix,
+                }
+                for mark, name, message, fix in self.rows
+            ],
+        }
+
+    def dump_json(self, *, target: str = "", strict: bool = False) -> int:
+        payload = self.to_dict(target=target, strict=strict)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return payload["exit_code"]
 
     def dump(self, *, strict: bool = False, bad_msg: str | None = None,
              warn_msg: str | None = None, ok_msg: str | None = None) -> int:

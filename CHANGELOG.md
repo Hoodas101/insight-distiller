@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.8 — 2026-12-25
+
+能力全面升级与工程补盲批次（融合 `nuwa-skill` 方法论优势 + 知微自身源码审计修复）。`SKILL.md` 体积压减 **64.4%**（44.7 KB → 15.9 KB），报告机检从 10 项扩展至 13 项并支持 `--json`，升维草稿与研究工作区全链路对齐校验器。
+
+### 能力与文档升级
+- **入口瘦身与按需路由**：`SKILL.md` 采用「放手走 / 照着走」+「12 条知微窄桥红线表」+「按需读取路由表」重构；行文与版式正典抽离至 `references/writing-craft.md`，消除多处重复漂移。
+- **模糊需求诊断入口**：新增 `references/diagnose-playbook.md`（10 维需求映射、最多 2 轮追问、优先复用本地已有 Skill、推荐 2–3 个带局限说明的差异化候选）。
+- **多对象横向对比**：新增 `references/comparison-playbook.md`（统一口径对照、分歧根因三拆：信息/激励/模型、共同盲区审计）。
+- **特殊场景与受限降级**：新增 `references/special-cases.md`（主题框架蒸馏、蒸馏自己、非公众人物、冷门 <10 源、无子代理串行与小窗口分会话断点续跑）。
+- **采集、双档模板与盲评强化**：`research-playbook.md` 补齐 6 路子代理任务书、中文信源黑白名单与增量 ≥8 条过关门；`report-template.md` 明确「轻量定向 7 节 / 全面 21 节」双档与「形状跟人走」；`validation-playbook.md` 补齐封存件反金句铁律、盲评去身份清洗三件套、两步任务盲评与 7 类故障诊断表；`skill-template.md` 补充可选领域检查脚本范式；`stability-playbook.md` 区分增量更新与跨版升级。
+
+### 工具链与机检修复
+- **`check_report.py` + `insight_core/checks.py`**：
+  - 修复附录 A 映射误放行（仅采信附录 A 表格第一列 E 码，正文散落提及不再被误判为已定位）；
+  - 修复英文行内锚点漏检；
+  - 新增「一句话总纲与结论规范」「最高级词限定」「行文去 AI 味轻检」及 `--json` 机器可读输出。
+- **`srt_to_transcript.py`**：向后兼容新增 `--keep-timestamps`（段首保留 `[HH:MM:SS]` 锚点）、`--clean-fillers`（口水词降噪与压缩率统计）、`--chunk-size N`（长访谈分段标记）。
+- **`promote_report_to_skill.py`**：消除破坏性字符硬截断，补齐招式/启发式/张力抽取；`SKILL.md`（边界三格表/来源/交付申报）与 `claims.jsonl`（含 `--require-provenance`）直接对齐 `quality_check.py` 与 `claim_ledger.py`，新增 `--with-index` 生成合规索引草稿。
+- **`scaffold.py`**：新增 `--mode research` 一键初始化研究工作区（`research/00-prior.md`、`task-input-scope.json`、`notes/`、`sources/`）。
+- **`install.sh`**：新增多宿主一键安装与漂移检测脚本（支持 `cc-switch / claude / workbuddy / gemini / codex / all`，无 `rsync` 时自动回退纯 Python 标准库同步）。
+
+### 测试
+- 新增 `tests/test_v018_upgrades.py`（11 项端到端与契约测试），测试总数 **158 → 169**，`make verify` 全绿。
+
 ## 0.1.7 — 2026-12-05
 
 清掉暂缓 7。**一处判定变严**：`validate_source_scope.py --claims` 指向空台账时由「✓ 通过」改为 ✗；其余输出与退出码不变，示例报告仍 10/10。
